@@ -116,13 +116,6 @@ img { display: block; }
   mix-blend-mode: overlay;
   pointer-events: none;
 }
-body[data-theme="green"] .ambient {
-  background:
-    radial-gradient(860px 640px at 50% 18%, rgba(26, 92, 70, .42), transparent 64%),
-    radial-gradient(760px 520px at 50% 100%, rgba(15, 58, 44, .34), transparent 68%),
-    linear-gradient(180deg, #071a14 0%, #06120e 48%, #030a08 100%);
-}
-
 /* ---------- Viewport + device frame ---------- */
 .viewport {
   position: fixed;
@@ -146,9 +139,6 @@ body[data-theme="green"] .ambient {
     0 50px 110px -24px rgba(0, 0, 0, .9),
     0 24px 48px -18px rgba(0, 0, 0, .7);
   transition: box-shadow .4s ease;
-}
-body[data-theme="green"] .device {
-  background: #071a14;
 }
 
 .stage {
@@ -175,7 +165,6 @@ body.is-mobile .device {
   box-shadow: none;
   background: #2a0705;
 }
-body.is-mobile[data-theme="green"] .device { background: #071a14; }
 /* Shorter phones: fit the width of the stage and let the page scroll
    vertically, so small print stays legible instead of shrinking. */
 body.is-mobile.is-short-mobile .viewport {
@@ -221,9 +210,6 @@ body.is-mobile.is-short-mobile .device {
   background:
     radial-gradient(64% 46% at 50% 46%, rgba(20, 6, 4, .12), rgba(8, 2, 1, .64)),
     linear-gradient(180deg, rgba(8, 2, 1, .35), rgba(8, 2, 1, .55));
-}
-body[data-theme="green"] .base-layer img {
-  content: url("../assets/img/scene-wall-green.jpg");
 }
 
 .app-status {

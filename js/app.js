@@ -235,32 +235,20 @@
   }
 
   // ------------------------------------------------------------------------
-  // Theme + phase routing
+  // Theme + phase routing (oxblood red throughout)
   // ------------------------------------------------------------------------
-  function requestedTheme() {
-    try {
-      var params = new URLSearchParams(window.location.search);
-      return params.get("theme") === "green" ? "green" : "red";
-    } catch (e) {
-      return "red";
-    }
-  }
+  var WALL_SRC = "assets/img/scene-wall.jpg";
 
-  function wallSrc(theme) {
-    return theme === "green" ? "assets/img/scene-wall-green.jpg" : "assets/img/scene-wall.jpg";
-  }
-
-  function setAmbientTheme(theme) {
-    document.body.dataset.theme = theme === "green" ? "green" : "red";
+  function applyTheme() {
+    document.body.dataset.theme = "red";
   }
 
   function renderLoading() {
-    var theme = requestedTheme();
-    setAmbientTheme(theme);
+    applyTheme();
     root.classList.remove("is-fading");
     root.innerHTML =
       '<div class="base-layer" aria-hidden="true">' +
-        '<img src="' + wallSrc(theme) + '" alt="">' +
+        '<img src="' + WALL_SRC + '" alt="">' +
       '</div>' +
       '<div class="app-status" role="status" aria-live="polite">' +
         '<span class="app-spinner" aria-hidden="true">✦</span>' +
@@ -269,12 +257,11 @@
   }
 
   function renderFatal() {
-    var theme = requestedTheme();
-    setAmbientTheme(theme);
+    applyTheme();
     root.classList.remove("is-fading");
     root.innerHTML =
       '<div class="base-layer" aria-hidden="true">' +
-        '<img src="' + wallSrc(theme) + '" alt="">' +
+        '<img src="' + WALL_SRC + '" alt="">' +
       '</div>' +
       '<div class="app-status">' +
         '<div class="app-error-card" role="alert">' +
@@ -290,13 +277,11 @@
 
   function renderPhase() {
     var phase = currentStatus.phase;
-    var theme = phase === "reveal" ? "red" : requestedTheme();
-    setAmbientTheme(theme);
+    applyTheme();
     document.body.dataset.phase = phase;
 
     var ctx = {
       phase: phase,
-      theme: theme,
       config: currentStatus.config,
       profile: currentProfile,
       api: {

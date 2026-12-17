@@ -7,10 +7,7 @@
 (function () {
   "use strict";
 
-  var WALL = {
-    red: "assets/img/scene-wall.jpg",
-    green: "assets/img/scene-wall-green.jpg"
-  };
+  var WALL = "assets/img/scene-wall.jpg";
   var DEFAULT_WAITING = "Your details are saved. Check back soon to see who you're buying for.";
   var DEFAULT_CLOSED = "Matches are being wrapped — check back shortly.";
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -58,10 +55,6 @@
       '<path d="M9.5 3.5l3 3M3 13l.7-3.2L11 2.5a1 1 0 0 1 1.4 0l1.1 1.1a1 1 0 0 1 0 1.4L6.2 12.3 3 13Z"/>' +
     '</svg>';
 
-  function themeOf(theme) {
-    return theme === "green" ? "green" : "red";
-  }
-
   function copyOf(value, fallback) {
     return typeof value === "string" && value.trim() ? value.trim() : fallback;
   }
@@ -80,10 +73,10 @@
     return parts[0] || "friend";
   }
 
-  function sceneHtml(theme, view, inner, fresh) {
+  function sceneHtml(view, inner, fresh) {
     return '' +
-      '<div class="sg-app" data-theme="' + theme + '" data-view="' + view + '">' +
-        '<img class="sg-wall" src="' + WALL[theme] + '" alt="" width="1170" height="2535" draggable="false" decoding="async">' +
+      '<div class="sg-app" data-view="' + view + '">' +
+        '<img class="sg-wall" src="' + WALL + '" alt="" width="1170" height="2535" draggable="false" decoding="async">' +
         '<div class="sg-scrim" aria-hidden="true"></div>' +
         SPARKLES +
         '<img class="sg-postbox" src="assets/img/postbox.png" alt="" width="1194" height="1548" draggable="false" decoding="async">' +
@@ -100,7 +93,7 @@
   // ------------------------------------------------------------------------
   // Closed phase
   // ------------------------------------------------------------------------
-  function renderClosed(root, ctx, theme) {
+  function renderClosed(root, ctx) {
     var config = ctx.config || {};
     var closedCopy = copyOf(config.closedCopy, DEFAULT_CLOSED);
     var inner =
@@ -113,7 +106,7 @@
           '</div>' +
         '</div>' +
       '</div>';
-    root.innerHTML = sceneHtml(theme, "closed", inner, false);
+    root.innerHTML = sceneHtml("closed", inner, false);
     var copyEl = root.querySelector(".sg-closed-copy");
     if (copyEl) copyEl.textContent = closedCopy;
   }
@@ -121,7 +114,7 @@
   // ------------------------------------------------------------------------
   // Sign-up phase
   // ------------------------------------------------------------------------
-  function renderSignup(root, ctx, theme) {
+  function renderSignup(root, ctx) {
     var config = ctx.config || {};
     var api = ctx.api || {};
     var waitingCopy = copyOf(config.waitingCopy, DEFAULT_WAITING);
@@ -172,7 +165,7 @@
         '</div>' +
       '</div>';
 
-    root.innerHTML = sceneHtml(theme, "signup", '<div class="sg-views">' + formInner + doneInner + '</div>', true);
+    root.innerHTML = sceneHtml("signup", '<div class="sg-views">' + formInner + doneInner + '</div>', true);
 
     var appEl = root.querySelector(".sg-app");
     var form = root.querySelector(".sg-form");
@@ -503,15 +496,14 @@
     }
     if (!root) return;
 
-    var theme = themeOf(ctx.theme);
-    if (document.body && document.body.dataset) document.body.dataset.theme = theme;
-    if (root.dataset) root.dataset.theme = theme;
+    if (document.body && document.body.dataset) document.body.dataset.theme = "red";
+    if (root.dataset) root.dataset.theme = "red";
 
     if (ctx.phase === "closed") {
-      renderClosed(root, ctx, theme);
+      renderClosed(root, ctx);
       return;
     }
-    renderSignup(root, ctx, theme);
+    renderSignup(root, ctx);
   }
 
   window.SantaSignup = { render: render };

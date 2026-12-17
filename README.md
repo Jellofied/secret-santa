@@ -1,14 +1,13 @@
 # Secret Santa
 
-A mobile-first festive site built on a 390 x 845 (9:19.5) stage.
+A mobile-first festive site built on a 390 x 845 (9:19.5) stage, in oxblood red throughout.
 
 - Live card reveal: https://jellofied.github.io/secret-santa/
 - Live Secret Santa (shared link): https://jellofied.github.io/secret-santa/secret-santa.html
-- Green sign-up preview: https://jellofied.github.io/secret-santa/secret-santa.html?theme=green
 
 - **Card reveal** (`index.html`) - an oxblood tiled wall, a red post box and a cream sheet that slides out when tapped to reveal **Joel**.
-- **Secret Santa** (`secret-santa.html`) - one shared link for the whole exchange:
-  - **Sign-up phase:** participants submit their name, email and gift preferences/hobbies. Two colour variants are available for the sign-up page: red (default) and green (`secret-santa.html?theme=green`). Submit shows a short waiting confirmation; submitting again with the same email updates the existing entry.
+- **Secret Santa** (`secret-santa.html`) - one shared link for the whole exchange, always in the red theme:
+  - **Sign-up phase:** participants submit their name, email and gift preferences/hobbies. Submit shows a short waiting confirmation; submitting again with the same email updates the existing entry.
   - **Closed phase:** displays a waiting message while the organiser prepares the draw.
   - **Reveal phase:** the same link switches to the reveal screen (always oxblood red). It recognises a saved email or asks for the email used at sign-up, then the sheet slides out with "You're buying for", the recipient's name and the short gift instructions - all printed on the sheet. A small Back button returns to the email prompt.
 
@@ -29,7 +28,7 @@ A mobile-first festive site built on a 390 x 845 (9:19.5) stage.
 python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8080/` for the card reveal, or `http://127.0.0.1:8080/secret-santa.html` for Secret Santa (add `?theme=green` for the green sign-up variant).
+Open `http://127.0.0.1:8080/` for the card reveal, or `http://127.0.0.1:8080/secret-santa.html` for Secret Santa.
 
 ## Files
 
@@ -38,7 +37,7 @@ index.html              card reveal page
 secret-santa.html       phase-aware Secret Santa app shell
 css/styles.css          card reveal styles
 css/santa-base.css      shared fonts, tokens, phone stage, loading/error states
-css/signup.css          sign-up, confirmation and closed views (red/green)
+css/signup.css          sign-up, confirmation and closed views (red)
 css/reveal.css          email gate, match reveal and sheet animation (red)
 js/main.js              card reveal interaction
 js/config.js            Apps Script /exec URL
