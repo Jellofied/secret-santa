@@ -14,7 +14,7 @@
 
   var COPY = {
     label: "You're buying for",
-    instructions: ["Choose a gift they'll love.", "Keep it a secret until the big reveal."],
+    instructions: ["₹500 max — don't go over", "Keep your Santa secret", "Wrap it for exchange day"],
     notFound: "We couldn't find that email. Use the email you signed up with.",
     pending: "Your match is almost ready — check back in a moment.",
     network: "We couldn't reach Santa's list. Please try again.",
@@ -222,10 +222,15 @@
       return !!((motionQuery && motionQuery.matches) || saveData);
     }
 
+    function focusControl(el) {
+      if (!el) return;
+      try { el.focus({ preventScroll: true }); }
+      catch (e) { try { el.focus(); } catch (e2) {} }
+    }
+
     function focusEmail() {
       if (emailInput.disabled) return;
-      try { emailInput.focus({ preventScroll: true }); }
-      catch (e) { emailInput.focus(); }
+      focusControl(emailInput);
     }
 
     function fontsReady() {
@@ -416,6 +421,7 @@
       revealEl.classList.remove("is-in", "is-playing", "is-retracting", "is-complete");
       revealEl.hidden = false;
       replayBtn.disabled = true;
+      replayBtn.hidden = prefersReduced();
 
       var myId = runId;
       void revealEl.offsetWidth;
@@ -424,8 +430,10 @@
 
       if (prefersReduced()) {
         revealEl.classList.add("is-complete");
-        replayBtn.disabled = false;
+        replayBtn.hidden = true;
+        replayBtn.disabled = true;
         announceReveal();
+        focusControl(backBtn);
         return;
       }
 
@@ -435,8 +443,10 @@
         if (prefersReduced()) {
           revealEl.classList.remove("is-playing");
           revealEl.classList.add("is-complete");
-          replayBtn.disabled = false;
+          replayBtn.hidden = true;
+          replayBtn.disabled = true;
           announceReveal();
+          focusControl(backBtn);
           return;
         }
         void revealEl.offsetWidth;
@@ -445,17 +455,23 @@
           if (myId !== runId || state !== "reveal") return;
           revealEl.classList.remove("is-playing");
           revealEl.classList.add("is-complete");
-          replayBtn.disabled = false;
+          replayBtn.hidden = prefersReduced();
+          replayBtn.disabled = replayBtn.hidden;
           announceReveal();
+          focusControl(backBtn);
         }, T_DROP);
       });
     }
 
     function replayReveal() {
-      if (state !== "reveal" || revealEl.hidden) return;
+      if (state !== "reveal" || revealEl.hidden || replayBtn.hidden) return;
       if (!revealEl.classList.contains("is-complete")) return;
       clearTimers();
-      if (prefersReduced()) return;
+      if (prefersReduced()) {
+        replayBtn.hidden = true;
+        replayBtn.disabled = true;
+        return;
+      }
 
       var myId = runId;
       replayBtn.disabled = true;
@@ -603,6 +619,7 @@
     backBtn.addEventListener("click", function () {
       if (state !== "reveal") return;
       showGate(currentEmail || emailInput.value || "");
+      focusEmail();
     });
 
     replayBtn.addEventListener("click", replayReveal);

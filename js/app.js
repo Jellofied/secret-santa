@@ -16,9 +16,9 @@
   var DEFAULT_CONFIG = {
     revealLabel: "You're buying for",
     instructions: [
-      "₹500 max — please don't go over",
+      "₹500 max — don't go over",
       "Keep your Santa secret",
-      "Wrap it & bring it on exchange day"
+      "Wrap it for exchange day"
     ],
     waitingCopy: "Your details are saved. Check back soon to see who you're buying for.",
     closedCopy: "Matches are being wrapped — check back shortly."
@@ -56,13 +56,21 @@
       var viewAspect = vw / vh;
       var canCover = viewAspect <= stageAspect * 1.015;
       document.body.classList.toggle("is-short-mobile", !canCover);
-      s = canCover
-        ? Math.max(vw / BASE_W, vh / BASE_H)
-        : Math.min(vw / BASE_W, vh / BASE_H);
-      dw = vw;
-      dh = vh;
-      tx = (vw - BASE_W * s) / 2;
-      ty = (vh - BASE_H * s) / 2;
+      if (canCover) {
+        s = Math.max(vw / BASE_W, vh / BASE_H);
+        dw = vw;
+        dh = vh;
+        tx = (vw - BASE_W * s) / 2;
+        ty = (vh - BASE_H * s) / 2;
+      } else {
+        // Short phones: keep the full width so the small print stays legible
+        // and let the page scroll vertically through the tall stage.
+        s = vw / BASE_W;
+        dw = vw;
+        dh = Math.ceil(BASE_H * s);
+        tx = 0;
+        ty = 0;
+      }
     } else {
       document.body.classList.remove("is-short-mobile");
       var maxH = Math.min(vh - 48, 928);

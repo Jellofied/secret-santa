@@ -176,14 +176,21 @@ body.is-mobile .device {
   background: #2a0705;
 }
 body.is-mobile[data-theme="green"] .device { background: #071a14; }
+/* Shorter phones: fit the width of the stage and let the page scroll
+   vertically, so small print stays legible instead of shrinking. */
+body.is-mobile.is-short-mobile .viewport {
+  display: block;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+body.is-mobile.is-short-mobile .viewport::-webkit-scrollbar { display: none; }
 body.is-mobile.is-short-mobile .device {
-  background: #220604 url("../assets/img/scene-wall.jpg") center top / auto 100% repeat-x;
-}
-body.is-mobile.is-short-mobile[data-theme="green"] .device {
-  background-image: url("../assets/img/scene-wall-green.jpg");
-}
-body.is-mobile.is-short-mobile .stage {
-  box-shadow: 0 0 46px 18px rgba(13, 3, 2, .55);
+  margin: 0 auto;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* The app mounts view modules here */

@@ -414,6 +414,7 @@
 
       setLive("");
       setFormError(copyOf(result.message, "Something went wrong. Please try again."), true);
+      focusNow(retryBtn);
     }
 
     function onSubmit() {
@@ -435,6 +436,7 @@
       var payload = getPayload();
       if (typeof api.register !== "function") {
         setFormError("We couldn't reach Santa's list. Please try again.", true);
+        focusNow(retryBtn);
         return;
       }
 

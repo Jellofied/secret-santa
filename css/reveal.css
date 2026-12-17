@@ -380,7 +380,7 @@
   line-height: 1;
   letter-spacing: .24em;
   text-transform: uppercase;
-  color: rgba(124, 29, 25, .72);
+  color: rgba(124, 29, 25, .84);
 }
 
 /* Form */
@@ -424,7 +424,7 @@
   user-select: text;
 }
 .rv-field input::placeholder {
-  color: rgba(124, 29, 25, .42);
+  color: rgba(124, 29, 25, .76);
   font-style: italic;
   font-weight: 500;
   opacity: 1;
@@ -573,7 +573,7 @@
   font-size: 7.8px;
   line-height: 1.55;
   letter-spacing: .015em;
-  color: rgba(85, 26, 20, .62);
+  color: rgba(85, 26, 20, .74);
 }
 
 /* Gate entrance: a soft rise of header + paper */
