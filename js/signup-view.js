@@ -79,7 +79,6 @@
         '<img class="sg-wall" src="' + WALL + '" alt="" width="1170" height="2535" draggable="false" decoding="async">' +
         '<div class="sg-scrim" aria-hidden="true"></div>' +
         SPARKLES +
-        '<img class="sg-postbox" src="assets/img/postbox.png" alt="" width="1194" height="1548" draggable="false" decoding="async">' +
         '<article class="sg-letter" aria-label="' + (view === "closed" ? "Secret Santa" : "Secret Santa sign-up") + '">' +
           POSTMARK +
           inner +
