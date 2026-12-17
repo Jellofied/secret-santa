@@ -2,6 +2,10 @@
 
 A mobile-first festive site built on a 390 x 845 (9:19.5) stage.
 
+- Live card reveal: https://jellofied.github.io/secret-santa/
+- Live Secret Santa (shared link): https://jellofied.github.io/secret-santa/secret-santa.html
+- Green sign-up preview: https://jellofied.github.io/secret-santa/secret-santa.html?theme=green
+
 - **Card reveal** (`index.html`) - an oxblood tiled wall, a red post box and a cream sheet that slides out when tapped to reveal **Joel**.
 - **Secret Santa** (`secret-santa.html`) - one shared link for the whole exchange:
   - **Sign-up phase:** participants submit their name, email and gift preferences/hobbies. Two colour variants are available for the sign-up page: red (default) and green (`secret-santa.html?theme=green`). Submit shows a short waiting confirmation; submitting again with the same email updates the existing entry.
