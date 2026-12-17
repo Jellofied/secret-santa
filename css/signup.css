@@ -100,10 +100,10 @@
 .sg-letter {
   position: absolute;
   left: 25px;
-  top: 106px;
+  top: 161px;
   z-index: 5;
   width: 340px;
-  min-height: 634px;
+  min-height: 520px;
   padding: 35px 30px 26px;
   display: flex;
   flex-direction: column;
@@ -123,7 +123,7 @@
   animation: sgLetterIn .7s var(--sg-ease) .05s both;
 }
 /* a form-level error makes room on the sheet without pushing it off stage */
-.sg-app.has-form-error .sg-letter { top: 92px; }
+.sg-app.has-form-error .sg-letter { top: 124px; }
 .sg-app.has-form-error .sg-sub { margin-bottom: 12px; }
 .sg-app.has-form-error .sg-field-head { margin-bottom: 2px; }
 /* soft lip shadow where the sheet meets the box */

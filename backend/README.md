@@ -50,7 +50,7 @@ GET <WEB_APP_URL>?action=status
 POST <WEB_APP_URL>
 Content-Type: text/plain;charset=utf-8
 
-{"action":"register","name":"Asha Rao","email":"asha@example.com","hobbies":"Books and tea"}
+{"action":"register","name":"Asha Rao","hobbies":"Books and tea"}
 ```
 
 ```http
@@ -63,7 +63,7 @@ Content-Type: text/plain;charset=utf-8
 Responses are always JSON (`application/json`, HTTP 200) from `ContentService`:
 
 - `status`: `{ ok:true, phase, config:{ revealLabel, instructions, waitingCopy, closedCopy } }`
-- `register`: `{ ok:true, firstName, updated }`, or `INVALID` with `fields`, or `CLOSED` with `phase`
+- `register`: `{ ok:true, firstName, updated }`, or `INVALID` with `fields`, or `CLOSED` with `phase`. `name` and `hobbies` are required; legacy `email` is optional and ignored if malformed. A repeat with the same name (case-insensitive) updates that row.
 - `reveal`: `{ ok:true, recipientName, recipientInterests, revealLabel, instructions }` (looks up the giver by `name`, case-insensitive; `email` is still accepted for older clients), or `INVALID`/`NOT_REVEALED`/`NOT_FOUND`/`PENDING`. Duplicate names return an `INVALID` message asking the organiser to check the list.
 - Unknown action or malformed JSON: `{ ok:false, code:"INVALID", message }`
 - Unexpected server error: `{ ok:false, code:"ERROR", message:"Something went wrong. Please try again." }`; details go to `console.error`, never to the client.
@@ -74,10 +74,11 @@ Responses are always JSON (`application/json`, HTTP 200) from `ContentService`:
 
 `Participants` columns:
 
-`Timestamp` | `Name` | `Email` | `Hobbies & Gift Preferences` | `Assigned To` | `Assigned Email` | `Updated At` | `Revealed At`
+`Timestamp` | `Name` | `Email` (legacy, optional) | `Hobbies & Gift Preferences` | `Assigned To` | `Assigned Email` (legacy, optional) | `Updated At` | `Revealed At`
 
-- Emails are stored trimmed and lowercased. Registering again with the same email (case-insensitive) updates `Name`, `Hobbies & Gift Preferences`, and `Updated At` on the existing row and does not touch assignments or `Revealed At`.
-- `Assigned To` is the recipient’s name; `Assigned Email` is their email. `Revealed At` is stamped when that participant successfully looks up their match.
+- New sign-ups only ask for `Name` and `Hobbies & Gift Preferences`; the `Email` column is kept for older rows/API clients and is blank for new participants.
+- Registering again with the same name (case-insensitive, whitespace-normalised) updates `Name`, `Hobbies & Gift Preferences`, and `Updated At` on the existing row and does not touch assignments or `Revealed At`. If a legacy email is supplied, it is matched first and stored only on new rows.
+- `Assigned To` is the recipient’s name; `Assigned Email` is filled when the recipient has a legacy email. `Revealed At` is stamped when that participant successfully looks up their match.
 
 `Config` is key/value in columns A:B:
 
@@ -98,13 +99,13 @@ Edits to values (including copy and instructions) are preserved. If a key row is
 All organiser actions live in **Secret Santa** in the Sheet menu and are **not** reachable through `doGet`/`doPost`.
 
 1. **Sign-ups open** — default `PHASE=signup`. Participants register via the site.
-2. **Close sign-ups & draw matches** — asks for confirmation, requires at least 2 complete participants (name + email), and draws a random derangement so nobody gets themselves. It writes `Assigned To` / `Assigned Email`, clears every `Revealed At`, sets `PHASE=reveal`, and shows a confirmation alert. Re-running it replaces existing matches and clears reveal timestamps.
+2. **Close sign-ups & draw matches** - asks for confirmation, requires at least 2 complete participants (each with a name; email is not required), and draws a random derangement so nobody gets themselves. It writes `Assigned To` / `Assigned Email` (blank when the recipient has no email), clears every `Revealed At`, sets `PHASE=reveal`, and shows a confirmation alert. Re-running it replaces existing matches and clears reveal timestamps.
 3. **Close sign-ups only** — sets `PHASE=closed`; existing matches, if any, are kept.
 4. **Show reveal page** — sets `PHASE=reveal` only if at least one assignment exists; otherwise it alerts that you need to draw first. Useful after “Close sign-ups only”.
 5. **Reopen sign-ups (reset draw)** — asks for confirmation, clears all assignments and `Revealed At`, and sets `PHASE=signup`. Participant rows and their details stay.
 6. **Setup / repair sheet** — recreates missing tabs/headers/defaults and re-applies header freeze, bold headers, and column widths without wiping data.
 
-Incomplete participant rows (missing name or email) are skipped by the draw. The draw takes the script lock, and registration/reveal writes are serialized with `LockService.getScriptLock()`.
+Incomplete participant rows (missing name) are skipped by the draw; a missing email does not exclude anyone. The draw takes the script lock, and registration/reveal writes are serialized with `LockService.getScriptLock()`.
 
 ## 5. Export to Excel
 

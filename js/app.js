@@ -289,7 +289,6 @@
           return apiPost({
             action: "register",
             name: payload && payload.name,
-            email: payload && payload.email,
             hobbies: payload && payload.hobbies
           });
         },

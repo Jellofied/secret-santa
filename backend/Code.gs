@@ -4,8 +4,8 @@
  * Public web API (JSON only, via ContentService):
  *   GET  ?action=status            -> phase + public config
  *   POST { action: "status" }      -> phase + public config
- *   POST { action: "register", name, email, hobbies }
- *   POST { action: "reveal", email }
+ *   POST { action: "register", name, hobbies }   (optional legacy email accepted)
+ *   POST { action: "reveal", name }              (legacy email lookup still accepted)
  *
  * Organiser actions live only in the spreadsheet menu installed by onOpen().
  * They are never routed through doGet()/doPost().
@@ -154,7 +154,12 @@ function createSheetApi_(ss, lockService) {
 
         var sheet = ss.getSheetByName(PARTICIPANTS_SHEET_);
         var rows = sheet.getDataRange().getValues();
-        var rowIndex = findRowByEmail_(rows, input.email);
+        var rowIndex = -1;
+        if (input.email) rowIndex = findRowByEmail_(rows, input.email);
+        if (rowIndex === -1) {
+          var nameMatches = findRowIndexesByName_(rows, input.name);
+          if (nameMatches.length) rowIndex = nameMatches[0];
+        }
         var now = new Date();
 
         if (rowIndex === -1) {
@@ -506,7 +511,8 @@ function validateName(value) {
 
 /**
  * Returns either { ok: true, value: { name, email, hobbies } } with normalised
- * values, or { ok: false, fields: { ... } } with errors for the bad fields.
+ * values (email is optional legacy data), or { ok: false, fields } for bad
+ * name/hobbies fields.
  */
 function validateRegistration(input) {
   var data = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
@@ -516,8 +522,11 @@ function validateRegistration(input) {
   if (!name) fields.name = 'Please tell us your name.';
   else if (name.length > 60) fields.name = 'Please keep your name under 60 characters.';
 
-  var emailResult = validateEmail(data.email);
-  if (!emailResult.ok) fields.email = emailResult.error;
+  var email = '';
+  if (typeof data.email === 'string' && data.email.trim()) {
+    var emailResult = validateEmail(data.email);
+    if (emailResult.ok) email = emailResult.value;
+  }
 
   var hobbies = typeof data.hobbies === 'string' ? data.hobbies.replace(/\s+/g, ' ').trim() : '';
   if (!hobbies) fields.hobbies = 'Share a hobby or two so Santa has a clue.';
@@ -526,7 +535,7 @@ function validateRegistration(input) {
   if (Object.keys(fields).length) return { ok: false, fields: fields };
   return {
     ok: true,
-    value: { name: name, email: emailResult.value, hobbies: hobbies }
+    value: { name: name, email: email, hobbies: hobbies }
   };
 }
 
@@ -686,7 +695,7 @@ function performDraw_(ss) {
   if (people.length < 2) {
     return {
       ok: false,
-      message: 'You need at least 2 participants (each with a name and email) to draw matches.'
+      message: 'You need at least 2 participants (each with a name) to draw matches.'
     };
   }
 
@@ -752,7 +761,7 @@ function readParticipantRows_(sheet) {
   for (var i = 1; i < values.length; i++) {
     var name = cleanCell_(values[i][1]);
     var email = cleanCell_(values[i][2]);
-    if (name && email) people.push({ row: i + 1, name: name, email: email });
+    if (name) people.push({ row: i + 1, name: name, email: email });
   }
   return people;
 }

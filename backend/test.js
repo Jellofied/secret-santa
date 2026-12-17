@@ -415,9 +415,13 @@ test('validateRegistration normalises name, email and hobbies', () => {
     ok: true,
     value: { name: 'A', email: 'a@b.co', hobbies: 'x' }
   });
+  assert.deepEqual(code.validateRegistration({ name: 'A', hobbies: 'x' }), {
+    ok: true,
+    value: { name: 'A', email: '', hobbies: 'x' }
+  });
 });
 
-test('validateRegistration enforces 60/120/200 limits and returns field errors', () => {
+test('validateRegistration enforces 60/200 limits and treats email as optional legacy data', () => {
   assert.equal(code.validateRegistration({
     name: 'N'.repeat(60),
     email: LONG_EMAIL_120,
@@ -430,11 +434,12 @@ test('validateRegistration enforces 60/120/200 limits and returns field errors',
     hobbies: 'x'
   }).fields, { name: 'Please keep your name under 60 characters.' });
 
+  // Email is no longer an input; malformed/overlong legacy values are ignored.
   assert.deepEqual(code.validateRegistration({
     name: 'Asha',
     email: LONG_EMAIL_121,
     hobbies: 'x'
-  }).fields, { email: 'That email is a little too long.' });
+  }), { ok: true, value: { name: 'Asha', email: '', hobbies: 'x' } });
 
   assert.deepEqual(code.validateRegistration({
     name: 'Asha',
@@ -450,26 +455,24 @@ test('validateRegistration enforces 60/120/200 limits and returns field errors',
     ok: false,
     fields: {
       name: 'Please tell us your name.',
-      email: 'Enter an email like name@example.com.',
       hobbies: 'Share a hobby or two so Santa has a clue.'
     }
   });
 
   // Only invalid fields are reported.
   assert.deepEqual(code.validateRegistration({ name: 'Asha', email: 'bad', hobbies: 'Books' }), {
-    ok: false,
-    fields: { email: 'Enter an email like name@example.com.' }
+    ok: true,
+    value: { name: 'Asha', email: '', hobbies: 'Books' }
   });
 
   for (const payload of [null, undefined, [], 'x', 42]) {
     const result = code.validateRegistration(payload);
     assert.equal(result.ok, false);
-    assert.deepEqual(Object.keys(result.fields).sort(), ['email', 'hobbies', 'name']);
+    assert.deepEqual(Object.keys(result.fields).sort(), ['hobbies', 'name']);
   }
 
   assert.deepEqual(code.validateRegistration({ name: 123, email: 456, hobbies: [] }).fields, {
     name: 'Please tell us your name.',
-    email: 'Please add your email address.',
     hobbies: 'Share a hobby or two so Santa has a clue.'
   });
 });
@@ -831,25 +834,52 @@ test('register matches a pre-existing mixed-case stored email and preserves its 
   assert.equal(rows[1][7], oldReveal);
 });
 
+test('register works without email and updates duplicate by name', () => {
+  const { ss, lock, api } = freshBackend();
+  const first = api.register({ name: '  Joey  ', hobbies: 'Books and tea' });
+  assert.deepEqual(first, { ok: true, firstName: 'Joey', updated: false });
+
+  const sheet = ss.getSheetByName('Participants');
+  let rows = sheet.getDataRange().getValues();
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1][1], 'Joey');
+  assert.equal(rows[1][2], '');
+  assert.equal(rows[1][3], 'Books and tea');
+  const createdAt = rows[1][0];
+
+  sheet.getRange(2, 5, 1, 2).setValues([['Ravi', 'ravi@example.com']]);
+  const second = api.register({ name: '  joey ', hobbies: 'Music and films' });
+  assert.deepEqual(second, { ok: true, firstName: 'joey', updated: true });
+
+  rows = sheet.getDataRange().getValues();
+  assert.equal(rows.length, 2, 'same name updates the existing row');
+  assert.equal(rows[1][0], createdAt);
+  assert.equal(rows[1][1], 'joey');
+  assert.equal(rows[1][2], '');
+  assert.equal(rows[1][3], 'Music and films');
+  assert.deepEqual(rows[1].slice(4, 6), ['Ravi', 'ravi@example.com']);
+  assert.ok(rows[1][6] instanceof Date);
+  assert.equal(lock.log.held, false);
+});
+
 test('register returns field errors without touching sheets or taking the lock', () => {
   const { ss, lock, api } = freshBackend();
-  assert.deepEqual(api.register({ name: '', email: 'not-an-email', hobbies: '   ' }), {
+  assert.deepEqual(api.register({ name: '', hobbies: '   ' }), {
     ok: false,
     code: 'INVALID',
     message: 'Please check the highlighted fields.',
     fields: {
       name: 'Please tell us your name.',
-      email: 'Enter an email like name@example.com.',
       hobbies: 'Share a hobby or two so Santa has a clue.'
     }
   });
   assert.equal(ss.sheets.length, 0);
   assert.equal(lock.log.waitLocks, 0);
 
-  const oneBadField = api.register({ name: 'Asha', email: 'bad', hobbies: 'Books' });
+  const oneBadField = api.register({ name: 'Asha', hobbies: '' });
   assert.equal(oneBadField.ok, false);
   assert.equal(oneBadField.code, 'INVALID');
-  assert.deepEqual(oneBadField.fields, { email: 'Enter an email like name@example.com.' });
+  assert.deepEqual(oneBadField.fields, { hobbies: 'Share a hobby or two so Santa has a clue.' });
   assert.equal(ss.sheets.length, 0);
   assert.equal(lock.log.waitLocks, 0);
 });
@@ -1038,43 +1068,41 @@ test('draw assigns every complete participant one other participant and clears r
   sheet.getRange(2, 7).setValue(updatedAt);
   sheet.getRange(2, 8).setValue(new Date('2026-12-01T00:00:00Z'));
 
-  // Incomplete rows are not participants; stale assignments/timestamps on them are cleared.
+  // A participant with no email is still valid; a row without a name is skipped.
   sheet.appendRow([new Date(), 'No Email', '', 'Hobbies', 'Old', 'old@example.com', '', 'old']);
   sheet.appendRow([new Date(), '', 'ghost@example.com', 'Hobbies', 'Old', 'old@example.com', '', 'old']);
 
   const result = code.performDraw(ss);
   assert.equal(result.ok, true);
-  assert.match(result.message, /6 participants/);
+  assert.match(result.message, /7 participants/);
   assert.equal(getConfigValue(ss, 'PHASE'), 'reveal');
 
   const rows = sheet.getDataRange().getValues();
   assert.equal(rows.length, 9);
-  const valid = rows.slice(1, 7);
+  const valid = rows.slice(1, 8);
   for (const row of valid) {
     assert.ok(row[4], 'Assigned To must be filled');
-    assert.ok(row[5], 'Assigned Email must be filled');
-    assert.notEqual(row[5].toLowerCase(), row[2].toLowerCase(), 'no self-assignment');
+    assert.notEqual(row[4], row[1], 'no self-assignment');
     assert.equal(row[7], '', 'Revealed At must be cleared');
   }
   assert.deepEqual(
-    valid.map((row) => row[5]).sort(),
-    valid.map((row) => row[2]).sort(),
+    valid.map((row) => row[4]).sort(),
+    valid.map((row) => row[1]).sort(),
     'each participant is assigned exactly once'
   );
   assert.equal(rows[1][6], updatedAt, 'Updated At is preserved');
-  assert.deepEqual(rows[7].slice(4, 6), ['', '']);
-  assert.deepEqual(rows[8].slice(4, 6), ['', '']);
-  assert.equal(rows[7][7], '');
-  assert.equal(rows[8][7], '');
   assert.equal(rows[7][1], 'No Email');
+  assert.ok(rows[7][4], 'name-only participant receives an assignment');
+  assert.deepEqual(rows[8].slice(4, 6), ['', '']);
+  assert.equal(rows[8][7], '');
   assert.equal(rows[8][2], 'ghost@example.com');
 
   // Repeat test with a different seed population to exercise more draw randomness.
   for (let trial = 0; trial < 10; trial++) {
     assert.equal(code.performDraw(ss).ok, true);
-    const trialRows = sheet.getDataRange().getValues().slice(1, 7);
-    assert.equal(new Set(trialRows.map((row) => row[5])).size, 6);
-    trialRows.forEach((row) => assert.notEqual(row[5].toLowerCase(), row[2].toLowerCase()));
+    const trialRows = sheet.getDataRange().getValues().slice(1, 8);
+    assert.equal(new Set(trialRows.map((row) => row[4])).size, 7);
+    trialRows.forEach((row) => assert.notEqual(row[4], row[1]));
   }
   assert.equal(lock.log.held, false);
 });
@@ -1109,7 +1137,7 @@ test('draw with two participants swaps them and unlocks reveal lookups', () => {
   assert.ok(rows[2][7] instanceof Date);
 });
 
-test('draw refuses fewer than two complete participants and leaves state untouched', () => {
+test('draw needs two named participants and allows name-only entries', () => {
   const { ss, lock, api } = freshBackend();
   api.status();
 
@@ -1119,14 +1147,20 @@ test('draw refuses fewer than two complete participants and leaves state untouch
   assert.equal(getConfigValue(ss, 'PHASE'), 'signup');
 
   api.register({ name: 'Asha Rao', email: 'asha@example.com', hobbies: 'Books' });
-  ss.getSheetByName('Participants').appendRow([new Date(), 'No Email', '', 'Books', '', '', '', '']);
-
   result = code.performDraw(ss);
   assert.equal(result.ok, false);
   assert.equal(getConfigValue(ss, 'PHASE'), 'signup');
   const sheet = ss.getSheetByName('Participants');
   assert.equal(sheet.getRange(2, 5).getValue(), '');
-  assert.equal(sheet.getRange(3, 5).getValue(), '');
+
+  sheet.appendRow([new Date(), 'No Email', '', 'Books', '', '', '', '']);
+  result = code.performDraw(ss);
+  assert.equal(result.ok, true);
+  assert.equal(getConfigValue(ss, 'PHASE'), 'reveal');
+  assert.equal(sheet.getRange(2, 5).getValue(), 'No Email');
+  assert.equal(sheet.getRange(3, 5).getValue(), 'Asha Rao');
+  assert.equal(sheet.getRange(2, 6).getValue(), '');
+  assert.equal(lock.log.held, false);
 });
 
 test('reset draw clears assignments/timestamps; publish reveal only works when assignments exist', () => {

@@ -10,7 +10,6 @@
   var WALL = "assets/img/scene-wall.jpg";
   var DEFAULT_WAITING = "Your details are saved. Check back soon to see who you're buying for.";
   var DEFAULT_CLOSED = "Matches are being wrapped — check back shortly.";
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
   var activeCleanup = null;
 
@@ -122,17 +121,12 @@
       '<div class="sg-view sg-view--form" data-panel="form">' +
         ORNAMENT +
         '<h1 class="sg-title"><span class="sg-title-line">Let\'s play</span> <em>Secret Santa.</em></h1>' +
-        '<p class="sg-sub">Share your name, email and a few favourite things, so your Secret Santa can spoil you properly.</p>' +
+        '<p class="sg-sub">Share your name and a few favourite things, so your Secret Santa can spoil you properly.</p>' +
         '<form class="sg-form" data-form novalidate>' +
           '<div class="sg-field" data-field="name">' +
             '<div class="sg-field-head"><label class="sg-label" for="sg-name">Name</label></div>' +
             '<input class="sg-input" id="sg-name" name="name" type="text" autocomplete="name" placeholder="Your name" maxlength="60" required aria-describedby="sg-name-error" enterkeyhint="next">' +
             '<p class="sg-field-error" id="sg-name-error" role="alert" hidden></p>' +
-          '</div>' +
-          '<div class="sg-field" data-field="email">' +
-            '<div class="sg-field-head"><label class="sg-label" for="sg-email">Email</label></div>' +
-            '<input class="sg-input" id="sg-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" maxlength="120" required aria-describedby="sg-email-error" enterkeyhint="next">' +
-            '<p class="sg-field-error" id="sg-email-error" role="alert" hidden></p>' +
           '</div>' +
           '<div class="sg-field" data-field="hobbies">' +
             '<div class="sg-field-head">' +
@@ -210,13 +204,6 @@
         if (v.length > 60) return "Please keep your name under 60 characters.";
         return "";
       }),
-      makeField("email", function (value) {
-        var v = value.trim();
-        if (!v) return "Please add your email address.";
-        if (v.length > 120) return "That email is a little too long.";
-        if (!EMAIL_RE.test(v)) return "Enter an email like name@example.com.";
-        return "";
-      }),
       makeField("hobbies", function (value) {
         var v = value.trim();
         if (v.length < 2) return "Share a hobby or two so Santa has a clue.";
@@ -224,7 +211,7 @@
         return "";
       })
     ];
-    var fieldsByKey = { name: fields[0], email: fields[1], hobbies: fields[2] };
+    var fieldsByKey = { name: fields[0], hobbies: fields[1] };
 
     var pending = false;
     var localProfile = cleanProfile(ctx.profile);
@@ -356,7 +343,6 @@
     function getPayload() {
       return {
         name: fieldsByKey.name.input.value.trim(),
-        email: fieldsByKey.email.input.value.trim(),
         hobbies: fieldsByKey.hobbies.input.value.replace(/\s+/g, " ").trim()
       };
     }

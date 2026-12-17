@@ -7,7 +7,7 @@ A mobile-first festive site built on a 390 x 845 (9:19.5) stage, in oxblood red 
 - Standalone card reveal (`joel.html`): https://jellofied.github.io/secret-santa/joel.html
 
 - **Secret Santa** (`index.html` redirects to `secret-santa.html`) - one shared link for the whole exchange, always in the red theme:
-  - **Sign-up phase:** participants submit their name, email and gift preferences/hobbies. Submit shows a short waiting confirmation; submitting again with the same email updates the existing entry.
+  - **Sign-up phase:** participants submit their name and gift preferences/hobbies. Submit shows a short waiting confirmation; submitting again with the same name updates the existing entry.
   - **Closed phase:** displays a waiting message while the organiser prepares the draw.
   - **Reveal phase:** the same link switches to the reveal screen (always oxblood red). It recognises a saved name or asks for the name used at sign-up, then the sheet slides out with "You are buying for", the recipient's name, their interests and the short gift instructions (including the ₹500 budget) - all printed on the sheet. A small Back button returns to the name prompt.
 - **Standalone card reveal** (`joel.html`) - an oxblood tiled wall, a red post box and a cream sheet that slides out when tapped to reveal **Joel**.
