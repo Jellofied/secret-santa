@@ -273,7 +273,45 @@ function ensureSetupInSpreadsheet_(ss, forceFormat) {
   if (configNew || forceFormat) {
     formatConfig_(config);
   }
+  tidySheets_(ss, participants, config);
   return ss;
+}
+
+/**
+ * Removes an empty default "Sheet1" and keeps Participants as the first tab so
+ * submitted names are visible as soon as the spreadsheet opens. Cosmetic only:
+ * failures here never block API requests.
+ */
+function tidySheets_(ss, participants, config) {
+  if (!ss || !participants) return;
+  try {
+    if (typeof ss.getSheets !== 'function') return;
+    var sheets = ss.getSheets();
+    if (!sheets || !sheets.length) return;
+
+    if (typeof ss.deleteSheet === 'function') {
+      for (var i = sheets.length - 1; i >= 0; i--) {
+        var sheet = sheets[i];
+        if (!sheet || sheet === participants || sheet === config) continue;
+        var name = typeof sheet.getName === 'function' ? cleanCell_(sheet.getName()) : '';
+        if (name !== 'Sheet1') continue;
+        var blank = false;
+        try {
+          var lastRow = sheet.getLastRow();
+          var lastCol = sheet.getLastColumn();
+          blank = lastRow === 0 || (lastRow === 1 && lastCol === 1 && !cleanCell_(sheet.getRange(1, 1).getValue()));
+        } catch (e) {
+          blank = false;
+        }
+        if (blank) ss.deleteSheet(sheet);
+      }
+    }
+
+    if (sheets[0] !== participants && typeof participants.activate === 'function' && typeof ss.moveActiveSheet === 'function') {
+      participants.activate();
+      ss.moveActiveSheet(1);
+    }
+  } catch (e) { /* sheet ordering is cosmetic */ }
 }
 
 function ensureHeaders_(sheet, headers) {

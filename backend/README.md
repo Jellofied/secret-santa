@@ -18,7 +18,7 @@ Container-bound Apps Script backend for the Secret Santa site. It stores the par
 5. Click **Secret Santa → Setup / repair sheet** and approve the authorization prompt. This creates the `Participants` and `Config` tabs, headers, defaults, and light formatting. A first API request also auto-creates anything missing.
 6. If the **Secret Santa** menu is not visible yet, reload the Sheet once more.
 
-`Setup / repair sheet` and first-request setup only add what is missing; they do not clear existing participant rows or edited Config values. Avoid renaming the `Participants`/`Config` tabs or the participant header row.
+`Setup / repair sheet` and first-request setup only add what is missing; they do not clear existing participant rows or edited Config values. Avoid renaming the `Participants`/`Config` tabs or the participant header row. Setup also removes an empty default `Sheet1` and keeps `Participants` as the first tab, so submitted names are visible as soon as the spreadsheet opens.
 
 ## 2. Deploy the web app
 

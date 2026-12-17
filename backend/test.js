@@ -94,6 +94,10 @@ class FakeSheet {
     return this;
   }
 
+  getName() {
+    return this.name;
+  }
+
   getCell(row, col) {
     const values = this.cells[row - 1];
     if (!values) return '';
@@ -167,8 +171,29 @@ class FakeSpreadsheet {
   insertSheet(name) {
     if (this.getSheetByName(name)) throw new Error('Sheet already exists: ' + name);
     const sheet = new FakeSheet(name);
+    sheet.activate = () => { this.activeSheet = sheet; };
     this.sheets.push(sheet);
+    this.activeSheet = sheet;
     return sheet;
+  }
+
+  getSheets() {
+    return this.sheets.slice();
+  }
+
+  deleteSheet(sheet) {
+    const index = this.sheets.indexOf(sheet);
+    if (index === -1) throw new Error('Sheet not found: ' + sheet.name);
+    this.sheets.splice(index, 1);
+    if (this.activeSheet === sheet) this.activeSheet = this.sheets[0] || null;
+  }
+
+  moveActiveSheet(position) {
+    const from = this.sheets.indexOf(this.activeSheet);
+    if (from === -1) return;
+    this.sheets.splice(from, 1);
+    const to = Math.max(0, Math.min(this.sheets.length, position - 1));
+    this.sheets.splice(to, 0, this.activeSheet);
   }
 }
 
@@ -666,6 +691,17 @@ test('status initialises tabs, headers, defaults and formatting on a blank sprea
   assert.equal(lock.log.waitLocks, 2);
   assert.equal(lock.log.releases, 2);
   assert.equal(lock.log.held, false);
+});
+
+test('status removes an empty default Sheet1 and keeps Participants first', () => {
+  const ss = new FakeSpreadsheet();
+  ss.insertSheet('Sheet1');
+  const lock = makeFakeLockService();
+  const api = code.createSheetApi(ss, lock);
+
+  assert.deepEqual(api.status(), { ok: true, phase: 'signup', config: DEFAULT_CONFIG });
+  assert.deepEqual(ss.sheets.map((sheet) => sheet.name), ['Participants', 'Config']);
+  assert.equal(ss.activeSheet.name, 'Participants');
 });
 
 test('status reads edited config, fills missing defaults and preserves existing data', () => {
