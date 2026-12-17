@@ -1,0 +1,433 @@
+/* ==========================================================================
+   Card Reveal — post box, named sheet, reveal prompt
+   Mobile-first scene composed on a 390 × 845 (9:19.5) stage.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Playfair Display";
+  src: url("../assets/fonts/playfair-display.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Montserrat";
+  src: url("../assets/fonts/montserrat.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --c-cream: #f7eedf;
+  --radius-phone: 42px;
+
+  --font-display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Montserrat", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+
+  /* Stage geometry in stage pixels (390 × 845) */
+  --stage-w: 390px;
+  --stage-h: 845px;
+
+  /* Post box cut-out: 398 × 516 source, shown at 324 × 420.06 */
+  --box-x: 33px;
+  --box-y: 208px;
+  --box-w: 324px;
+  --box-h: 420.06px;
+
+  /* Card window inside the box (scale 324 / 398 = .81407) */
+  --card-x: 120.106px;
+  --card-y: 308.945px;
+  --card-w: 146.533px;
+  --card-h: 280.855px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #0b0302;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img { display: block; }
+
+/* ---------- Desktop backdrop ---------- */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(860px 640px at 50% 18%, rgba(147, 29, 17, .36), transparent 64%),
+    radial-gradient(760px 520px at 50% 100%, rgba(93, 17, 10, .30), transparent 68%),
+    linear-gradient(180deg, #1b0706 0%, #100404 48%, #090202 100%);
+}
+.ambient::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 238, 218, .032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 238, 218, .032) 1px, transparent 1px);
+  background-size: 92px 92px;
+  -webkit-mask-image: radial-gradient(ellipse 68% 62% at 50% 48%, #000 15%, transparent 78%);
+  mask-image: radial-gradient(ellipse 68% 62% at 50% 48%, #000 15%, transparent 78%);
+  opacity: .7;
+}
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("../assets/img/grain.png");
+  background-size: 180px 180px;
+  opacity: .45;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/* ---------- Viewport + device frame ---------- */
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.device {
+  position: relative;
+  width: 390px;
+  height: 845px;
+  border-radius: var(--radius-phone);
+  overflow: hidden;
+  background: #1a0504;
+  isolation: isolate;
+  box-shadow:
+    0 0 0 7px #090202,
+    0 0 0 8px rgba(255, 235, 214, .10),
+    0 50px 110px -24px rgba(0, 0, 0, .9),
+    0 24px 48px -18px rgba(0, 0, 0, .7);
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  overflow: hidden;
+  background: #2a0705;
+  transform-origin: top left;
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0) scale(var(--s, 1));
+  isolation: isolate;
+  opacity: 0;
+  transition: opacity .7s ease;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.stage.is-ready { opacity: 1; }
+
+/* Large, transparent native button over the scene: reveal / replay */
+.stage-action {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.stage.is-revealing:not(.is-complete) .stage-action,
+.stage.is-replaying .stage-action {
+  pointer-events: none;
+  cursor: default;
+}
+.stage-action:focus-visible { outline: none; }
+.stage-action:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border: 2px solid rgba(255, 238, 214, .8);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+/* On real phones the stage becomes the whole screen */
+body.is-mobile .viewport { padding: 0; }
+body.is-mobile .device {
+  border-radius: 0;
+  box-shadow: none;
+  background: #2a0705;
+}
+/* On shorter phones (16:9 and similar) the stage is contained and the wall
+   continues behind it, so the box and sheet are never cropped. */
+body.is-mobile.is-short-mobile .device {
+  background: #220604 url("../assets/img/scene-wall.jpg") center top / auto 100% repeat-x;
+}
+body.is-mobile.is-short-mobile .stage {
+  box-shadow: 0 0 46px 18px rgba(13, 3, 2, .55);
+}
+
+/* ---------- Tiled wall ---------- */
+.wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+.wall-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 42% at 50% 40%, rgba(255, 156, 114, .13), transparent 72%),
+    linear-gradient(180deg, rgba(18, 4, 3, .28) 0%, transparent 14%, transparent 76%, rgba(12, 2, 1, .46) 90%, rgba(9, 2, 1, .68) 100%);
+}
+
+/* ---------- Post box ---------- */
+.scene {
+  position: absolute;
+  left: var(--box-x);
+  top: var(--box-y);
+  width: var(--box-w);
+  height: var(--box-h);
+  z-index: 10;
+  pointer-events: none;
+}
+.postbox {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  filter:
+    drop-shadow(0 20px 22px rgba(15, 2, 1, .55))
+    drop-shadow(0 3px 3px rgba(15, 2, 1, .45));
+  -webkit-user-drag: none;
+}
+
+/* ---------- Slot mouth, shaded window, blank sheet ---------- */
+.slot-mouth {
+  position: absolute;
+  left: 116.85px;
+  top: 298.36px;
+  width: 150.6px;
+  height: 11.5px;
+  z-index: 19;
+  border-radius: 1.5px 1.5px 1px 1px;
+  background: linear-gradient(180deg, #130302 0%, #0b0201 38%, #220604 76%, #3a0c07 100%);
+  box-shadow:
+    0 -1px 0 rgba(255, 140, 96, .22),
+    0 2px 3px rgba(12, 2, 1, .55),
+    inset 0 1px 1px rgba(0, 0, 0, .8);
+  pointer-events: none;
+}
+
+.slot {
+  position: absolute;
+  left: var(--card-x);
+  top: var(--card-y);
+  width: var(--card-w);
+  height: var(--card-h);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.slot-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1px;
+}
+/* inner shadow cast by the slot lip onto the paper */
+.slot-window::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 36px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(14, 5, 3, .86) 0%,
+    rgba(22, 8, 5, .66) 16%,
+    rgba(29, 11, 7, .40) 34%,
+    rgba(32, 13, 8, .18) 58%,
+    rgba(32, 13, 8, .05) 80%,
+    transparent 100%);
+}
+/* dimmer edges so the paper sits inside the recess */
+.slot-window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  box-shadow:
+    inset 5px 0 6px -4px rgba(22, 5, 3, .50),
+    inset -5px 0 6px -4px rgba(22, 5, 3, .50),
+    inset 0 -3px 4px -3px rgba(22, 5, 3, .32);
+}
+
+/* the blank sheet — just cream paper, no print */
+.card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 240, .16) 0%, rgba(255, 251, 240, 0) 26%, rgba(95, 62, 36, .05) 100%),
+    #efe7d6 url("../assets/img/card-paper.jpg") center / 100% 100% no-repeat;
+  box-shadow:
+    0 10px 18px rgba(20, 3, 1, .46),
+    0 2px 3px rgba(20, 3, 1, .40);
+  transform: translate3d(0, -66.6667%, 0);
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+/* The name sits at the centre of the sheet, hidden inside the box until
+   the sheet glides down into view. */
+.card-name {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 2px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 46px;
+  line-height: 1;
+  letter-spacing: .012em;
+  color: #7c1d19;
+  text-align: center;
+  text-shadow:
+    0 .5px 0 rgba(255, 252, 240, .35),
+    0 1px 1px rgba(62, 12, 8, .14);
+  transform: translateY(-1px);
+}
+
+/* ---------- "Tap to reveal" prompt ---------- */
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, 8px, 0);
+  transition: opacity .4s ease, transform .6s cubic-bezier(.22, 1, .36, 1);
+}
+.prompt::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 24px;
+  background: linear-gradient(to bottom, rgba(247, 236, 219, 0), rgba(247, 236, 219, .62));
+}
+.prompt span {
+  display: block;
+  padding-left: .3em;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 8.8px;
+  line-height: 1;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #f7ecda;
+  text-shadow: 0 1px 10px rgba(9, 2, 1, .9), 0 0 18px rgba(9, 2, 1, .55);
+  animation: promptPulse 2.8s ease-in-out infinite;
+}
+.stage.is-prompted .prompt {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+@keyframes promptPulse {
+  0%, 100% { opacity: .62; }
+  50% { opacity: 1; }
+}
+
+/* ---------- Reveal motion ---------- */
+/* One continuous ease for the whole glide: a smooth pick-up, a long soft
+   deceleration and a barely-there settle (≈2 px) — no joins, no jolts. */
+.stage.is-revealing .card {
+  animation: cardDrop 2.5s cubic-bezier(.3, .15, .2, 1.11) both;
+}
+@keyframes cardDrop {
+  0%   { transform: translate3d(0, -66.6667%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* On replay the sheet slips back up into the slot first */
+.stage.is-retracting .card {
+  animation: cardRetract .55s cubic-bezier(.45, 0, .55, 1) both !important;
+}
+@keyframes cardRetract {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, -66.6667%, 0); }
+}
+
+/* ---------- Photographic overlay ---------- */
+.vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 86% 74% at 50% 48%, transparent 50%, rgba(16, 3, 2, .34) 85%, rgba(9, 2, 1, .58) 100%),
+    linear-gradient(180deg, rgba(12, 2, 1, .24) 0%, transparent 13%, transparent 80%, rgba(8, 2, 1, .42) 100%);
+}
+.grain {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+  background-image: url("../assets/img/grain.png");
+  background-size: 148px 148px;
+  opacity: .50;
+  mix-blend-mode: overlay;
+}
+
+/* ---------- Reduced motion ---------- */
+.reduce-motion .card {
+  animation: none !important;
+  transform: translate3d(0, 0, 0) !important;
+  transition: opacity .16s ease;
+}
+.reduce-motion .stage.is-replaying .card {
+  opacity: 0;
+}
+.reduce-motion .prompt { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage { transition-duration: .25s; }
+}
+
+/* Short landscape windows: give the scene every available pixel */
+@media (max-height: 620px) {
+  .viewport { padding: 10px; }
+}

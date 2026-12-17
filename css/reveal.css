@@ -1,0 +1,935 @@
+/* ==========================================================================
+   Secret Santa — Reveal phase (email gate + postbox match reveal)
+   Scoped under .rv-root and composed on the 390 × 845 stage.
+   Font families come from santa-base.css (--font-display, --font-ui).
+   ========================================================================== */
+
+.rv-root {
+  --rv-cream: #f7eedf;
+  --rv-cream-soft: rgba(247, 236, 219, .82);
+  --rv-gold: #f0b45a;
+  --rv-gold-soft: #f2c885;
+  --rv-ink: #7c1d19;
+  --rv-ink-deep: #55120f;
+  --rv-error: #9d2118;
+  --rv-ease: cubic-bezier(.22, 1, .36, 1);
+  --rv-display: var(--font-display, "Playfair Display", "Iowan Old Style", Georgia, serif);
+  --rv-ui: var(--font-ui, "Montserrat", "Avenir Next", "Helvetica Neue", Arial, sans-serif);
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--rv-cream);
+  font-family: var(--rv-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.rv-root *,
+.rv-root *::before,
+.rv-root *::after { box-sizing: border-box; }
+.rv-root [hidden] { display: none !important; }
+.rv-root img { display: block; }
+.rv-root p,
+.rv-root h1 { margin: 0; }
+
+.rv-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.rv-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Shared scene pieces ---------- */
+.rv-wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.rv-wall-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(64% 42% at 50% 40%, rgba(255, 152, 108, .12), transparent 72%),
+    linear-gradient(180deg, rgba(12, 2, 1, .48) 0%, rgba(14, 3, 2, .16) 22%, transparent 38%, transparent 74%, rgba(9, 2, 1, .42) 92%, rgba(8, 2, 1, .62) 100%);
+}
+.rv-wall-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 42% at 50% 40%, rgba(255, 156, 114, .13), transparent 72%),
+    linear-gradient(180deg, rgba(18, 4, 3, .28) 0%, transparent 14%, transparent 76%, rgba(12, 2, 1, .46) 90%, rgba(9, 2, 1, .68) 100%);
+}
+.rv-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 86% 74% at 50% 48%, transparent 50%, rgba(16, 3, 2, .34) 85%, rgba(9, 2, 1, .58) 100%),
+    linear-gradient(180deg, rgba(12, 2, 1, .24) 0%, transparent 13%, transparent 80%, rgba(8, 2, 1, .42) 100%);
+}
+.rv-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+  background-image: url("../assets/img/grain.png");
+  background-size: 148px 148px;
+  opacity: .5;
+  mix-blend-mode: overlay;
+}
+
+/* Star + hairline ornament */
+.rv-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #ad7742;
+}
+.rv-ornament span {
+  display: block;
+  width: 30px;
+  height: 1px;
+  flex: none;
+  background: linear-gradient(90deg, transparent, rgba(150, 85, 48, .52));
+}
+.rv-ornament span:last-child { transform: scaleX(-1); }
+.rv-ornament svg {
+  width: 8px;
+  height: 8px;
+  fill: currentColor;
+  opacity: .9;
+  flex: none;
+}
+
+/* ---------- Automatic lookup: calm paper + star ---------- */
+.rv-loading-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 20;
+  width: 252px;
+  margin: 0;
+  padding: 30px 26px 29px;
+  border-radius: 3px;
+  text-align: center;
+  transform: translate3d(-50%, -52%, 0);
+  color: var(--rv-ink);
+  background:
+    linear-gradient(180deg, rgba(255, 252, 244, .30) 0%, rgba(255, 252, 244, 0) 24%, rgba(108, 68, 40, .055) 100%),
+    #efe7d6 url("../assets/img/card-paper.jpg") center / 100% 100% no-repeat;
+  box-shadow:
+    0 26px 46px rgba(8, 2, 1, .55),
+    0 5px 10px rgba(8, 2, 1, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+.rv-loading-sheet .rv-ornament { margin-bottom: 14px; }
+.rv-ornament--pulse svg {
+  animation: rvStarPulse 1.9s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+@keyframes rvStarPulse {
+  0%, 100% { opacity: .38; transform: scale(.84); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+.rv-loading-kicker {
+  margin: 0 0 9px;
+  font-family: var(--rv-ui);
+  font-weight: 700;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: rgba(124, 29, 25, .68);
+}
+.rv-loading-title {
+  margin: 0;
+  font-family: var(--rv-display);
+  font-weight: 500;
+  font-size: 23px;
+  line-height: 1.16;
+  letter-spacing: -.006em;
+  color: #6c1612;
+  text-wrap: balance;
+}
+
+/* ---------- Email gate ---------- */
+/* Soft oxblood scrim so the cream header copy stays high-contrast over the tiles */
+.rv-gate-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 78% 23% at 50% 21.5%, rgba(8, 2, 1, .84) 0%, rgba(8, 2, 1, .68) 46%, rgba(8, 2, 1, .34) 76%, transparent 100%),
+    linear-gradient(180deg, rgba(8, 2, 1, .64) 0%, rgba(8, 2, 1, .46) 16%, rgba(8, 2, 1, .22) 27%, transparent 40%);
+}
+.rv-gate-head {
+  position: absolute;
+  top: 118px;
+  left: 22px;
+  right: 22px;
+  z-index: 10;
+  text-align: center;
+  pointer-events: none;
+}
+.rv-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0 0 11px;
+  font-family: var(--rv-ui);
+  font-weight: 600;
+  font-size: 8.2px;
+  line-height: 1;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  color: #efc78e;
+  text-shadow: 0 1px 10px rgba(9, 2, 1, .85);
+}
+.rv-k-line {
+  display: block;
+  width: 23px;
+  height: 1px;
+  flex: none;
+  background: linear-gradient(90deg, transparent, rgba(240, 180, 90, .65));
+}
+.rv-k-line--flip { transform: scaleX(-1); }
+.rv-k-star {
+  font-size: 7px;
+  line-height: 1;
+  color: var(--rv-gold);
+}
+.rv-gate-title {
+  margin: 0 auto 10px;
+  font-family: var(--rv-display);
+  font-weight: 500;
+  font-size: 37px;
+  line-height: 1.04;
+  letter-spacing: -.012em;
+  color: #f9f0e2;
+  text-shadow: 0 2px 18px rgba(8, 2, 1, .78);
+  text-wrap: balance;
+}
+.rv-gate-title em {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--rv-gold-soft);
+}
+.rv-gate-sub {
+  max-width: 290px;
+  margin: 0 auto;
+  font-family: var(--rv-ui);
+  font-weight: 500;
+  font-size: 10px;
+  line-height: 1.62;
+  letter-spacing: .012em;
+  color: var(--rv-cream-soft);
+  text-shadow: 0 1px 10px rgba(8, 2, 1, .82);
+  text-wrap: balance;
+}
+
+/* Stationery sheet (stacked paper, same stock as santa.css) */
+.rv-sheet {
+  position: absolute;
+  top: 334px;
+  left: 22px;
+  right: 22px;
+  z-index: 20;
+  padding: 29px 24px 27px;
+  border-radius: 3px;
+  isolation: isolate;
+  color: var(--rv-ink);
+  background:
+    linear-gradient(180deg, rgba(255, 252, 244, .30) 0%, rgba(255, 252, 244, 0) 22%, rgba(108, 68, 40, .055) 100%),
+    #efe7d6 url("../assets/img/card-paper.jpg") center / 100% 100% no-repeat;
+  box-shadow:
+    0 26px 46px rgba(8, 2, 1, .55),
+    0 5px 10px rgba(8, 2, 1, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+.rv-sheet::before,
+.rv-sheet::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.rv-sheet::before {
+  inset: 5px -5px -6px -4px;
+  background: linear-gradient(180deg, #e7d8c0, #dbc8a9);
+  transform: rotate(1.15deg);
+  box-shadow: 0 18px 30px rgba(7, 2, 1, .36);
+}
+.rv-sheet::after {
+  inset: 3px -1px -2px 1px;
+  background: linear-gradient(180deg, #efe3cf, #e2d2b9);
+  transform: rotate(-.55deg);
+  box-shadow: 0 8px 16px rgba(7, 2, 1, .24);
+}
+
+/* Miniature of the reveal scene (postbox + peeking sheet) as the gate motif.
+   Geometry is the stage scene scaled by 70 / 324. */
+.rv-mini {
+  position: relative;
+  width: 70px;
+  height: 90.754px;
+  margin: 0 auto 11px;
+}
+.rv-mini-box {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  filter:
+    drop-shadow(0 5px 6px rgba(40, 8, 5, .36))
+    drop-shadow(0 1px 1px rgba(40, 8, 5, .3));
+  -webkit-user-drag: none;
+}
+.rv-mini-mouth {
+  position: absolute;
+  left: 18.116px;
+  top: 19.524px;
+  width: 32.537px;
+  height: 2.485px;
+  border-radius: .4px;
+  background: linear-gradient(180deg, #130302 0%, #0b0201 38%, #220604 76%, #3a0c07 100%);
+  box-shadow: 0 -.5px 0 rgba(255, 140, 96, .22);
+}
+.rv-mini-window {
+  position: absolute;
+  left: 18.82px;
+  top: 21.809px;
+  width: 31.658px;
+  height: 60.679px;
+  overflow: hidden;
+  border-radius: .3px;
+}
+.rv-mini-window::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 9px;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(14, 5, 3, .86) 0%, rgba(22, 8, 5, .6) 30%, rgba(29, 11, 7, .22) 70%, transparent 100%);
+}
+.rv-mini-window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-shadow:
+    inset 1px 0 1.5px -.5px rgba(22, 5, 3, .5),
+    inset -1px 0 1.5px -.5px rgba(22, 5, 3, .5),
+    inset 0 -1px 1.5px -.5px rgba(22, 5, 3, .3);
+}
+.rv-mini-paper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 240, .16) 0%, rgba(255, 251, 240, 0) 30%, rgba(95, 62, 36, .05) 100%),
+    #efe7d6 url("../assets/img/card-paper.jpg") center / 100% 100% no-repeat;
+  box-shadow: 0 2px 4px rgba(20, 3, 1, .4);
+}
+.rv-mini-paper svg {
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  fill: #ad7742;
+  opacity: .9;
+}
+
+.rv-sheet-kicker {
+  margin: 0 0 17px;
+  text-align: center;
+  font-family: var(--rv-ui);
+  font-weight: 700;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: rgba(124, 29, 25, .72);
+}
+
+/* Form */
+.rv-form { margin: 0; }
+.rv-field { margin: 0; }
+.rv-field label {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--rv-ui);
+  font-weight: 700;
+  font-size: 8px;
+  line-height: 1.4;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: rgba(124, 29, 25, .8);
+  transition: color .2s ease;
+}
+.rv-field input {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin: 0;
+  padding: 8px 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(124, 29, 25, .3);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rv-ink-deep);
+  font-family: var(--rv-display);
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: .004em;
+  caret-color: var(--rv-ink);
+  outline: none;
+  box-shadow: 0 1px 0 0 rgba(124, 29, 25, 0);
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.rv-field input::placeholder {
+  color: rgba(124, 29, 25, .42);
+  font-style: italic;
+  font-weight: 500;
+  opacity: 1;
+}
+.rv-field:focus-within label { color: var(--rv-ink); }
+/* Site convention: focus reads as a bold ink underline + warm wash (santa.css) */
+.rv-field input:focus {
+  outline: none;
+  border-bottom-color: var(--rv-ink);
+  box-shadow: 0 2px 0 0 var(--rv-ink);
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0), rgba(240, 180, 90, .16));
+}
+.rv-field input:disabled {
+  opacity: 1;
+  -webkit-text-fill-color: var(--rv-ink-deep);
+  color: var(--rv-ink-deep);
+  cursor: default;
+}
+.rv-field.has-error input,
+.rv-field.has-error input:focus {
+  border-bottom-color: var(--rv-error);
+  box-shadow: 0 2px 0 0 var(--rv-error);
+}
+.rv-field.has-error label,
+.rv-field.has-error:focus-within label { color: var(--rv-error); }
+.rv-field input:-webkit-autofill,
+.rv-field input:-webkit-autofill:hover,
+.rv-field input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--rv-ink-deep);
+  caret-color: var(--rv-ink);
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+.rv-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 9px 0 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(157, 33, 24, .22);
+  border-radius: 7px;
+  background: rgba(157, 33, 24, .07);
+  text-align: left;
+  font-family: var(--rv-ui);
+  font-weight: 600;
+  font-size: 8.4px;
+  line-height: 1.5;
+  letter-spacing: .012em;
+  color: var(--rv-error);
+}
+.rv-error::before {
+  content: "!";
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--rv-error);
+  color: #fff7ec;
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.rv-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 47px;
+  margin: 19px 0 0;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font-family: var(--rv-ui);
+  font-weight: 700;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+  color: #fbf2e3;
+  background: linear-gradient(180deg, #8e2820 0%, #6f1915 100%);
+  box-shadow:
+    0 10px 20px rgba(80, 18, 11, .34),
+    inset 0 1px 0 rgba(255, 255, 255, .17),
+    inset 0 -1px 0 rgba(0, 0, 0, .2);
+  transition: transform .25s var(--rv-ease), box-shadow .25s ease, filter .25s ease, opacity .25s ease;
+}
+.rv-btn-arrow {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transition: transform .3s var(--rv-ease);
+}
+.rv-btn-spin {
+  display: none;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.6px solid rgba(251, 242, 227, .32);
+  border-top-color: #fbf2e3;
+}
+.rv-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translate3d(0, -1px, 0);
+  box-shadow:
+    0 13px 24px rgba(80, 18, 11, .4),
+    inset 0 1px 0 rgba(255, 255, 255, .2),
+    inset 0 -1px 0 rgba(0, 0, 0, .2);
+}
+.rv-btn:hover:not(:disabled) .rv-btn-arrow { transform: translateX(2px); }
+.rv-btn:active:not(:disabled) { transform: translate3d(0, 0, 0) scale(.988); }
+.rv-btn:focus-visible {
+  outline: 2px solid var(--rv-ink);
+  outline-offset: 3px;
+}
+.rv-btn:disabled { cursor: default; filter: saturate(.92); }
+.rv-btn.is-loading .rv-btn-arrow { display: none; }
+.rv-btn.is-loading .rv-btn-spin {
+  display: block;
+  animation: rvSpin .8s linear infinite;
+}
+.rv-btn.is-loading .rv-btn-label { animation: rvLabelPulse 1.4s ease-in-out infinite; }
+@keyframes rvSpin { to { transform: rotate(360deg); } }
+@keyframes rvLabelPulse {
+  0%, 100% { opacity: .62; }
+  50% { opacity: 1; }
+}
+
+.rv-fineprint {
+  max-width: 250px;
+  margin: 12px auto 0;
+  text-align: center;
+  font-family: var(--rv-ui);
+  font-weight: 500;
+  font-size: 7.8px;
+  line-height: 1.55;
+  letter-spacing: .015em;
+  color: rgba(85, 26, 20, .62);
+}
+
+/* Gate entrance: a soft rise of header + paper */
+.rv-gate-head > *,
+.rv-sheet { opacity: 0; }
+.rv-gate.is-shown .rv-gate-head > *,
+.rv-gate.is-shown .rv-sheet { animation: rvRise .62s var(--rv-ease) both; }
+.rv-gate.is-shown .rv-gate-head > :nth-child(1) { animation-delay: .03s; }
+.rv-gate.is-shown .rv-gate-head > :nth-child(2) { animation-delay: .09s; }
+.rv-gate.is-shown .rv-gate-head > :nth-child(3) { animation-delay: .15s; }
+.rv-gate.is-shown .rv-sheet { animation-delay: .12s; }
+@keyframes rvRise {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* ---------- Match reveal: postbox scene ---------- */
+.rv-reveal .rv-wall,
+.rv-reveal .rv-wall-glow,
+.rv-reveal .rv-scene,
+.rv-reveal .rv-slot-mouth,
+.rv-reveal .rv-vignette { opacity: 0; transition: opacity .38s ease; }
+.rv-reveal .rv-grain { opacity: 0; transition: opacity .38s ease; }
+.rv-reveal.is-in .rv-wall,
+.rv-reveal.is-in .rv-wall-glow,
+.rv-reveal.is-in .rv-scene,
+.rv-reveal.is-in .rv-slot-mouth,
+.rv-reveal.is-in .rv-vignette { opacity: 1; }
+.rv-reveal.is-in .rv-grain { opacity: .5; }
+
+/* Quiet Back pill, top-left of the stage */
+.rv-back {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 15px 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 236, 218, .16);
+  background: rgba(16, 4, 3, .34);
+  color: #f7ecda;
+  font-family: var(--rv-ui);
+  font-weight: 600;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(9, 2, 1, .85);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: background .25s ease, border-color .25s ease, color .25s ease;
+}
+.rv-back svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  transition: transform .3s var(--rv-ease);
+}
+.rv-back:hover {
+  background: rgba(26, 7, 5, .52);
+  border-color: rgba(247, 236, 218, .32);
+  color: #fffaf0;
+}
+.rv-back:hover svg { transform: translateX(-2px); }
+.rv-back:active { background: rgba(26, 7, 5, .62); }
+.rv-back:focus-visible {
+  outline: 2px solid #f7eedf;
+  outline-offset: 3px;
+}
+
+/* Postbox geometry (stage pixels, identical to the original reveal) */
+.rv-scene {
+  position: absolute;
+  left: 33px;
+  top: 208px;
+  width: 324px;
+  height: 420.06px;
+  z-index: 10;
+  pointer-events: none;
+}
+.rv-postbox {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  filter:
+    drop-shadow(0 20px 22px rgba(15, 2, 1, .55))
+    drop-shadow(0 3px 3px rgba(15, 2, 1, .45));
+  -webkit-user-drag: none;
+}
+.rv-slot-mouth {
+  position: absolute;
+  left: 116.85px;
+  top: 298.36px;
+  width: 150.6px;
+  height: 11.5px;
+  z-index: 19;
+  border-radius: 1.5px 1.5px 1px 1px;
+  background: linear-gradient(180deg, #130302 0%, #0b0201 38%, #220604 76%, #3a0c07 100%);
+  box-shadow:
+    0 -1px 0 rgba(255, 140, 96, .22),
+    0 2px 3px rgba(12, 2, 1, .55),
+    inset 0 1px 1px rgba(0, 0, 0, .8);
+  pointer-events: none;
+}
+.rv-slot {
+  position: absolute;
+  left: 120.106px;
+  top: 308.945px;
+  width: 146.533px;
+  height: 280.855px;
+  z-index: 20;
+  pointer-events: none;
+}
+.rv-slot-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1px;
+}
+/* Slot lip shadow cast onto the top of the paper */
+.rv-slot-window::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(14, 5, 3, .86) 0%,
+    rgba(22, 8, 5, .66) 16%,
+    rgba(29, 11, 7, .40) 34%,
+    rgba(32, 13, 8, .18) 58%,
+    rgba(32, 13, 8, .05) 80%,
+    transparent 100%);
+}
+/* Dimmer side edges so the paper sits inside the recess */
+.rv-slot-window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  box-shadow:
+    inset 5px 0 6px -4px rgba(22, 5, 3, .50),
+    inset -5px 0 6px -4px rgba(22, 5, 3, .50),
+    inset 0 -3px 4px -3px rgba(22, 5, 3, .32);
+}
+
+/* The sliding paper sheet — all reveal copy is printed on it */
+.rv-card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 240, .16) 0%, rgba(255, 251, 240, 0) 26%, rgba(95, 62, 36, .05) 100%),
+    #efe7d6 url("../assets/img/card-paper.jpg") center / 100% 100% no-repeat;
+  box-shadow:
+    0 10px 18px rgba(20, 3, 1, .46),
+    0 2px 3px rgba(20, 3, 1, .40);
+  transform: translate3d(0, -66.6667%, 0);
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+.rv-reveal.is-complete .rv-card { transform: translate3d(0, 0, 0); }
+
+/* One continuous ease for the whole glide: a smooth pick-up, a long soft
+   deceleration and a barely-there settle — no joins, no jolts. */
+.rv-reveal.is-playing .rv-card {
+  animation: rvCardDrop 2.5s cubic-bezier(.3, .15, .2, 1.11) both;
+}
+@keyframes rvCardDrop {
+  0% { transform: translate3d(0, -66.6667%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+/* Replay: the sheet slips back up into the slot first */
+.rv-reveal.is-retracting .rv-card {
+  animation: rvCardRetract .55s cubic-bezier(.45, 0, .55, 1) both !important;
+}
+@keyframes rvCardRetract {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, -66.6667%, 0); }
+}
+
+.rv-card-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 41px 12px 14px;
+  text-align: center;
+  color: var(--rv-ink);
+}
+.rv-card-label {
+  flex: none;
+  margin: 0;
+  padding: 0 2px;
+  font-family: var(--rv-ui);
+  font-weight: 700;
+  font-size: 7.2px;
+  line-height: 1.32;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: rgba(124, 29, 25, .8);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.rv-card-mid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin: 3px 0 2px;
+}
+.rv-card-name {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--rv-display);
+  font-weight: 500;
+  font-size: 46px;
+  line-height: 1.04;
+  letter-spacing: .012em;
+  color: #7c1d19;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 .5px 0 rgba(255, 252, 240, .35),
+    0 1px 1px rgba(62, 12, 8, .14);
+}
+.rv-card-foot { flex: none; }
+.rv-card-foot .rv-ornament {
+  gap: 7px;
+  margin-bottom: 7px;
+}
+.rv-card-foot .rv-ornament span { width: 24px; }
+.rv-card-foot .rv-ornament svg {
+  width: 7px;
+  height: 7px;
+}
+.rv-card-instructions {
+  margin: 0;
+  font-family: var(--rv-ui);
+  font-weight: 600;
+  font-size: 7.3px;
+  line-height: 1.55;
+  letter-spacing: .018em;
+  color: rgba(85, 26, 20, .84);
+  text-wrap: balance;
+}
+.rv-inst-line {
+  display: block;
+  overflow-wrap: break-word;
+}
+.rv-inst-line + .rv-inst-line { margin-top: 2.5px; }
+
+/* Tap anywhere on the scene (except Back) to replay; no visible prompt */
+.rv-replay {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rv-reveal.is-complete .rv-replay {
+  opacity: 1;
+  pointer-events: auto;
+}
+.rv-replay:focus-visible { outline: none; }
+.rv-replay:focus-visible::after {
+  content: "";
+  position: absolute;
+  left: 114px;
+  top: 303px;
+  width: 159px;
+  height: 293px;
+  border: 2px solid rgba(255, 238, 214, .85);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* ---------- Reduced motion: final frame, no glide ---------- */
+.reduce-motion .rv-gate-head > *,
+.reduce-motion .rv-gate.is-shown .rv-gate-head > *,
+.reduce-motion .rv-gate.is-shown .rv-sheet {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.reduce-motion .rv-ornament--pulse svg,
+.reduce-motion .rv-btn.is-loading .rv-btn-spin,
+.reduce-motion .rv-btn.is-loading .rv-btn-label { animation: none !important; }
+.reduce-motion .rv-reveal .rv-wall,
+.reduce-motion .rv-reveal .rv-wall-glow,
+.reduce-motion .rv-reveal .rv-scene,
+.reduce-motion .rv-reveal .rv-slot-mouth,
+.reduce-motion .rv-reveal .rv-vignette,
+.reduce-motion .rv-reveal .rv-grain { transition: none; }
+.reduce-motion .rv-card {
+  animation: none !important;
+  transform: translate3d(0, 0, 0) !important;
+}
+.reduce-motion .rv-btn,
+.reduce-motion .rv-back,
+.reduce-motion .rv-btn-arrow,
+.reduce-motion .rv-back svg { transition-duration: .15s !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-gate-head > *,
+  .rv-gate.is-shown .rv-gate-head > *,
+  .rv-gate.is-shown .rv-sheet {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .rv-ornament--pulse svg,
+  .rv-btn.is-loading .rv-btn-spin,
+  .rv-btn.is-loading .rv-btn-label { animation: none !important; }
+  .rv-reveal .rv-wall,
+  .rv-reveal .rv-wall-glow,
+  .rv-reveal .rv-scene,
+  .rv-reveal .rv-slot-mouth,
+  .rv-reveal .rv-vignette,
+  .rv-reveal .rv-grain { transition: none; }
+  .rv-card {
+    animation: none !important;
+    transform: translate3d(0, 0, 0) !important;
+  }
+  .rv-btn,
+  .rv-back,
+  .rv-btn-arrow,
+  .rv-back svg { transition-duration: .15s !important; }
+}

@@ -1,0 +1,333 @@
+/* ==========================================================================
+   Secret Santa — shared base for the phase-aware app
+   Fonts, tokens, ambient backdrop, 9:19.5 phone stage, app-level states.
+   View modules: css/signup.css (.sg-*) and css/reveal.css (.rv-*).
+   ========================================================================== */
+
+@font-face {
+  font-family: "Playfair Display";
+  src: url("../assets/fonts/playfair-display.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("../assets/fonts/playfair-display-italic.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Montserrat";
+  src: url("../assets/fonts/montserrat.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --c-cream: #f7eedf;
+  --c-cream-soft: rgba(247, 236, 219, .8);
+  --c-gold: #f0b45a;
+  --c-gold-soft: #f2c885;
+  --c-ink: #7c1d19;
+  --c-ink-deep: #55120f;
+  --c-burgundy: #8e2820;
+  --c-error: #9d2118;
+
+  --font-display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Montserrat", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --radius-phone: 42px;
+
+  --stage-w: 390px;
+  --stage-h: 845px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #0b0302;
+  color: var(--c-cream);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, textarea { font: inherit; color: inherit; }
+img { display: block; }
+[hidden] { display: none !important; }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  clip: rect(0 0 0 0); clip-path: inset(50%);
+  overflow: hidden; white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-cream);
+  outline-offset: 3px;
+}
+
+/* ---------- Ambient desktop backdrop ---------- */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(860px 640px at 50% 18%, rgba(147, 29, 17, .36), transparent 64%),
+    radial-gradient(760px 520px at 50% 100%, rgba(93, 17, 10, .30), transparent 68%),
+    linear-gradient(180deg, #1b0706 0%, #100404 48%, #090202 100%);
+  transition: background .5s ease;
+}
+.ambient::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 238, 218, .032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 238, 218, .032) 1px, transparent 1px);
+  background-size: 92px 92px;
+  -webkit-mask-image: radial-gradient(ellipse 68% 62% at 50% 48%, #000 15%, transparent 78%);
+  mask-image: radial-gradient(ellipse 68% 62% at 50% 48%, #000 15%, transparent 78%);
+  opacity: .7;
+}
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("../assets/img/grain.png");
+  background-size: 180px 180px;
+  opacity: .45;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+body[data-theme="green"] .ambient {
+  background:
+    radial-gradient(860px 640px at 50% 18%, rgba(26, 92, 70, .42), transparent 64%),
+    radial-gradient(760px 520px at 50% 100%, rgba(15, 58, 44, .34), transparent 68%),
+    linear-gradient(180deg, #071a14 0%, #06120e 48%, #030a08 100%);
+}
+
+/* ---------- Viewport + device frame ---------- */
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.device {
+  position: relative;
+  width: 390px;
+  height: 845px;
+  border-radius: var(--radius-phone);
+  overflow: hidden;
+  background: #1a0504;
+  isolation: isolate;
+  box-shadow:
+    0 0 0 7px #090202,
+    0 0 0 8px rgba(255, 235, 214, .10),
+    0 50px 110px -24px rgba(0, 0, 0, .9),
+    0 24px 48px -18px rgba(0, 0, 0, .7);
+  transition: box-shadow .4s ease;
+}
+body[data-theme="green"] .device {
+  background: #071a14;
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  overflow: hidden;
+  background: #2a0705;
+  transform-origin: top left;
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0) scale(var(--s, 1));
+  isolation: isolate;
+  opacity: 0;
+  transition: opacity .55s ease;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.stage.is-ready { opacity: 1; }
+
+body.is-mobile .viewport { padding: 0; }
+body.is-mobile .device {
+  border-radius: 0;
+  box-shadow: none;
+  background: #2a0705;
+}
+body.is-mobile[data-theme="green"] .device { background: #071a14; }
+body.is-mobile.is-short-mobile .device {
+  background: #220604 url("../assets/img/scene-wall.jpg") center top / auto 100% repeat-x;
+}
+body.is-mobile.is-short-mobile[data-theme="green"] .device {
+  background-image: url("../assets/img/scene-wall-green.jpg");
+}
+body.is-mobile.is-short-mobile .stage {
+  box-shadow: 0 0 46px 18px rgba(13, 3, 2, .55);
+}
+
+/* The app mounts view modules here */
+#app {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transition: opacity .2s ease;
+}
+#app.is-fading { opacity: 0; }
+
+/* ---------- App-level loading + error states ---------- */
+.base-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.base-layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(.86) brightness(.72);
+}
+.base-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(64% 46% at 50% 46%, rgba(20, 6, 4, .12), rgba(8, 2, 1, .64)),
+    linear-gradient(180deg, rgba(8, 2, 1, .35), rgba(8, 2, 1, .55));
+}
+body[data-theme="green"] .base-layer img {
+  content: url("../assets/img/scene-wall-green.jpg");
+}
+
+.app-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 28px;
+  text-align: center;
+}
+.app-spinner {
+  display: block;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--c-gold);
+  animation: appSpin 1.6s ease-in-out infinite;
+}
+.app-loading-copy {
+  margin: -4px 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.2;
+  color: rgba(247, 238, 223, .86);
+  text-shadow: 0 1px 10px rgba(8, 2, 1, .8);
+}
+@keyframes appSpin {
+  0%, 100% { opacity: .35; transform: scale(.86) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.06) rotate(90deg); }
+}
+
+.app-error-card {
+  width: 100%;
+  max-width: 306px;
+  padding: 30px 26px 27px;
+  border-radius: 3px;
+  color: var(--c-ink);
+  background:
+    linear-gradient(180deg, rgba(255, 252, 244, .30) 0%, rgba(255, 252, 244, 0) 24%, rgba(108, 68, 40, .055) 100%),
+    #efe7d6 url("../assets/img/card-paper.jpg") center / 100% 100% no-repeat;
+  box-shadow:
+    0 26px 46px rgba(8, 2, 1, .55),
+    0 5px 10px rgba(8, 2, 1, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+.app-error-star {
+  display: block;
+  margin: 0 auto 12px;
+  font-size: 10px;
+  color: #b2773f;
+}
+.app-error-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 27px;
+  line-height: 1.08;
+  letter-spacing: -.01em;
+  color: #6c1612;
+}
+.app-error-copy {
+  margin: 0 auto 18px;
+  max-width: 235px;
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 9.5px;
+  line-height: 1.6;
+  letter-spacing: .012em;
+  color: rgba(85, 26, 20, .76);
+}
+.app-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  color: #fbf2e3;
+  background: linear-gradient(180deg, #8e2820 0%, #6f1915 100%);
+  box-shadow:
+    0 10px 20px rgba(80, 18, 11, .34),
+    inset 0 1px 0 rgba(255, 255, 255, .17),
+    inset 0 -1px 0 rgba(0, 0, 0, .2);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform .25s var(--ease-out), filter .25s ease;
+}
+.app-retry:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.app-retry:active { transform: scale(.985); }
+.app-retry:focus-visible { outline-color: var(--c-ink); }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .app-spinner { animation: none; opacity: .9; }
+  .ambient, .stage, .device, .app-retry { transition-duration: .15s; }
+}
+
+/* Short landscape windows */
+@media (max-height: 620px) {
+  .viewport { padding: 10px; }
+}
