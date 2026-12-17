@@ -14,7 +14,7 @@
   var cfg = window.SECRET_SANTA_CONFIG || {};
 
   var DEFAULT_CONFIG = {
-    revealLabel: "You're buying for",
+    revealLabel: "You are buying for",
     instructions: [
       "₹500 max — don't go over",
       "Keep your Santa secret",
@@ -293,8 +293,8 @@
             hobbies: payload && payload.hobbies
           });
         },
-        reveal: function (email) {
-          return apiPost({ action: "reveal", email: email });
+        reveal: function (name) {
+          return apiPost({ action: "reveal", name: name });
         }
       },
       rememberProfile: rememberProfile,

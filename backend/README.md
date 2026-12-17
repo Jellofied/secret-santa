@@ -53,15 +53,22 @@ Content-Type: text/plain;charset=utf-8
 {"action":"register","name":"Asha Rao","email":"asha@example.com","hobbies":"Books and tea"}
 ```
 
+```http
+POST <WEB_APP_URL>
+Content-Type: text/plain;charset=utf-8
+
+{"action":"reveal","name":"Asha Rao"}
+```
+
 Responses are always JSON (`application/json`, HTTP 200) from `ContentService`:
 
 - `status`: `{ ok:true, phase, config:{ revealLabel, instructions, waitingCopy, closedCopy } }`
 - `register`: `{ ok:true, firstName, updated }`, or `INVALID` with `fields`, or `CLOSED` with `phase`
-- `reveal`: `{ ok:true, recipientName, revealLabel, instructions }`, or `INVALID`/`NOT_REVEALED`/`NOT_FOUND`/`PENDING`
+- `reveal`: `{ ok:true, recipientName, recipientInterests, revealLabel, instructions }` (looks up the giver by `name`, case-insensitive; `email` is still accepted for older clients), or `INVALID`/`NOT_REVEALED`/`NOT_FOUND`/`PENDING`. Duplicate names return an `INVALID` message asking the organiser to check the list.
 - Unknown action or malformed JSON: `{ ok:false, code:"INVALID", message }`
 - Unexpected server error: `{ ok:false, code:"ERROR", message:"Something went wrong. Please try again." }`; details go to `console.error`, never to the client.
 
-`POST {"action":"status"}` is also accepted. `GET` only serves `status`. The API never returns the roster or a recipient email.
+`POST {"action":"status"}` is also accepted. `GET` only serves `status`. The API never returns the roster or any participant email; the recipient’s interests come back only to the giver who drew them.
 
 ## 3. Sheet layout and Config
 
@@ -77,14 +84,14 @@ Responses are always JSON (`application/json`, HTTP 200) from `ContentService`:
 | Key | Default |
 | --- | --- |
 | `PHASE` | `signup` (`signup` / `closed` / `reveal`) |
-| `REVEAL_LABEL` | `You're buying for` |
+| `REVEAL_LABEL` | `You are buying for` |
 | `INSTRUCTION_1` | `₹500 max — don't go over` |
 | `INSTRUCTION_2` | `Keep your Santa secret` |
 | `INSTRUCTION_3` | `Wrap it for exchange day` |
 | `WAITING_COPY` | `Your details are saved. Check back soon to see who you're buying for.` |
 | `CLOSED_COPY` | `Matches are being wrapped — check back shortly.` |
 
-Edits to values (including copy and instructions) are preserved. If a key row is missing or blank, response defaults are used, and setup/first request appends any missing key rows. Invalid `PHASE` values fall back to `signup`. The API exposes only the public copy/label/instructions, never `PHASE` editing.
+Edits to values (including copy and instructions) are preserved. If a key row is missing or blank, response defaults are used, and setup/first request appends any missing key rows. The old default label `You're buying for` is migrated once to `You are buying for`. Invalid `PHASE` values fall back to `signup`. The API exposes only the public copy/label/instructions, never `PHASE` editing.
 
 ## 4. Organiser workflow
 
@@ -111,10 +118,10 @@ From the repository root:
 node backend/test.js
 ```
 
-No dependencies are required. The suite covers derangement sizes 2–40 (30 trials each, plus seeded RNG and forced rejection), email/registration validation and boundaries, Config parsing, routing with fake handlers (including malformed JSON and blocked organiser actions), sheet-backed status/register/reveal/draw/reset/publish flows with in-memory fakes, lock release on errors, and `doGet`/`doPost` JSON/error behaviour with fake Apps Script globals.
+No dependencies are required. The suite covers derangement sizes 2–40 (30 trials each, plus seeded RNG and forced rejection), email/registration validation and boundaries, Config parsing and legacy-label migration, routing with fake handlers (including malformed JSON and blocked organiser actions), sheet-backed status/register/name-reveal/draw/reset/publish flows with in-memory fakes, sheet tidy-up, lock release on errors, and `doGet`/`doPost` JSON/error behaviour with fake Apps Script globals.
 
 ## Notes and limits
 
-- Reveal is possession-of-email based, not authenticated: anyone who knows a participant’s signup email can look up that participant’s match while `PHASE=reveal`. This matches the API contract; don’t publish the participant list.
+- Reveal is name-entry based, not authenticated: anyone who knows a participant’s signup name can look up that participant’s match while `PHASE=reveal`. This matches the API contract; don’t publish the participant list. Duplicate names are rejected at lookup, so ask participants to use the same full name they signed up with.
 - The web app runs as the deploying account and is publicly reachable, so anyone with the `/exec` URL can call `register`/`reveal`/`status` (subject to phase and validation). Keep the URL with the site and archive the deployment when the exchange is done.
 - Automated tests run in Node against fakes; they do not exercise a live Google deployment. If you change sheet names/columns, update both the code and tests.

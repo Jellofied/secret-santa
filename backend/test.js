@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const code = require('./Code.gs');
 
 const DEFAULT_CONFIG = {
-  revealLabel: "You're buying for",
+  revealLabel: 'You are buying for',
   instructions: [
     "₹500 max — don't go over",
     'Keep your Santa secret',
@@ -300,7 +300,7 @@ function fakeHandlers() {
     },
     reveal(data) {
       calls.push({ action: 'reveal', data });
-      return { ok: true, recipientName: 'Ravi', revealLabel: "You're buying for", instructions: ['x'] };
+      return { ok: true, recipientName: 'Ravi', revealLabel: 'You are buying for', instructions: ['x'], recipientInterests: 'Cricket' };
     }
   };
 }
@@ -521,6 +521,7 @@ test('parseConfig returns defaults for missing or blank values and tolerates edi
     ['CLOSED_COPY', 'Closed for now'],
     ['UNRELATED_KEY', 'ignored']
   ]);
+  assert.equal(code.parseConfig([['REVEAL_LABEL', "You're buying for"]]).config.revealLabel, 'You are buying for');
   assert.deepEqual(edited, {
     phase: 'signup',
     config: {
@@ -591,8 +592,9 @@ test('router dispatches POST status, register and reveal with parsed JSON', () =
   assert.deepEqual(code.routeRequest('POST', { action: 'ignored' }, JSON.stringify(revealPayload), handlers), {
     ok: true,
     recipientName: 'Ravi',
-    revealLabel: "You're buying for",
-    instructions: ['x']
+    revealLabel: 'You are buying for',
+    instructions: ['x'],
+    recipientInterests: 'Cricket'
   });
   assert.deepEqual(handlers.calls[2], { action: 'reveal', data: revealPayload });
   assert.equal(handlers.calls.length, 3);
@@ -670,7 +672,7 @@ test('status initialises tabs, headers, defaults and formatting on a blank sprea
 
   assert.deepEqual(config.getDataRange().getValues(), [
     ['PHASE', 'signup'],
-    ['REVEAL_LABEL', "You're buying for"],
+    ['REVEAL_LABEL', 'You are buying for'],
     ['INSTRUCTION_1', "₹500 max — don't go over"],
     ['INSTRUCTION_2', 'Keep your Santa secret'],
     ['INSTRUCTION_3', 'Wrap it for exchange day'],
@@ -940,15 +942,16 @@ test('reveal enforces phase, validates email, handles not found/pending, and rev
   assert.deepEqual(result, {
     ok: true,
     recipientName: 'Ravi Kumar',
+    recipientInterests: 'Cricket',
     revealLabel: 'Ho ho ho, you are buying for',
     instructions: ['₹300 max', 'Keep your Santa secret', 'Wrap it for exchange day']
   });
-  assert.deepEqual(Object.keys(result).sort(), ['instructions', 'ok', 'recipientName', 'revealLabel']);
+  assert.deepEqual(Object.keys(result).sort(), ['instructions', 'ok', 'recipientInterests', 'recipientName', 'revealLabel']);
 
   const serialized = JSON.stringify(result);
   assert.equal(serialized.includes('ravi@example.com'), false, 'must not expose recipient email');
   assert.equal(serialized.includes('asha@example.com'), false, 'must not expose roster');
-  assert.equal(serialized.includes('Cricket'), false, 'must not expose recipient hobbies');
+  assert.equal(result.recipientInterests, 'Cricket', 'recipient interests are shown to the giver');
 
   const revealedAt = sheet.getRange(2, 8).getValue();
   assert.ok(revealedAt instanceof Date);
@@ -961,6 +964,59 @@ test('reveal enforces phase, validates email, handles not found/pending, and rev
     message: 'Your match is almost ready — check back in a moment.'
   });
   assert.equal(sheet.getRange(3, 8).getValue(), '');
+});
+
+test('reveal by name finds the assignment, returns recipient interests and handles duplicates', () => {
+  const { ss, api } = freshBackend();
+  api.status();
+  api.register({ name: 'Asha Rao', email: 'asha@example.com', hobbies: 'Books' });
+  api.register({ name: 'Ravi Kumar', email: 'ravi@example.com', hobbies: 'Cricket' });
+
+  let result = api.reveal({ name: '  ' });
+  assert.deepEqual(result, {
+    ok: false,
+    code: 'INVALID',
+    message: 'Please enter your name.',
+    fields: { name: 'Please enter your name.' }
+  });
+  assert.equal(api.reveal({ name: 'N'.repeat(61) }).fields.name, 'Please keep your name under 60 characters.');
+
+  assert.equal(code.performDraw(ss).ok, true);
+  const sheet = ss.getSheetByName('Participants');
+
+  result = api.reveal({ name: '  asha   rao  ' });
+  assert.deepEqual(result, {
+    ok: true,
+    recipientName: 'Ravi Kumar',
+    recipientInterests: 'Cricket',
+    revealLabel: 'You are buying for',
+    instructions: ["₹500 max — don't go over", 'Keep your Santa secret', 'Wrap it for exchange day']
+  });
+  assert.ok(sheet.getRange(2, 8).getValue() instanceof Date);
+
+  result = api.reveal({ name: 'Nobody Here' });
+  assert.deepEqual(result, {
+    ok: false,
+    code: 'NOT_FOUND',
+    message: "We couldn't find that name. Use the name you signed up with."
+  });
+
+  // Duplicate display names cannot be disambiguated safely by name alone.
+  sheet.appendRow([new Date(), 'Asha Rao', 'asha2@example.com', 'Tea', '', '', '', '']);
+  result = api.reveal({ name: 'Asha Rao' });
+  assert.deepEqual(result, {
+    ok: false,
+    code: 'INVALID',
+    message: 'More than one player has that name. Ask the organiser to check the list.'
+  });
+});
+
+test('status migrates the old default reveal label to "You are buying for"', () => {
+  const { ss, api } = freshBackend();
+  api.status();
+  setConfigValue(ss, 'REVEAL_LABEL', "You're buying for");
+  assert.equal(api.status().config.revealLabel, 'You are buying for');
+  assert.equal(getConfigValue(ss, 'REVEAL_LABEL'), 'You are buying for');
 });
 
 test('draw assigns every complete participant one other participant and clears reveal timestamps', () => {

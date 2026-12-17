@@ -31,7 +31,7 @@ var INSTRUCTION_KEYS_ = ['INSTRUCTION_1', 'INSTRUCTION_2', 'INSTRUCTION_3'];
 
 var CONFIG_DEFAULTS_ = {
   PHASE: 'signup',
-  REVEAL_LABEL: "You're buying for",
+  REVEAL_LABEL: 'You are buying for',
   INSTRUCTION_1: "₹500 max — don't go over",
   INSTRUCTION_2: 'Keep your Santa secret',
   INSTRUCTION_3: 'Wrap it for exchange day',
@@ -40,6 +40,7 @@ var CONFIG_DEFAULTS_ = {
 };
 
 var EMAIL_RE_ = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+var LEGACY_REVEAL_LABEL_ = "You're buying for";
 
 // ---------------------------------------------------------------------------
 // Public web entry points
@@ -173,16 +174,33 @@ function createSheetApi_(ss, lockService) {
     },
 
     reveal: function (payload) {
-      var emailResult = validateEmail(payload && typeof payload === 'object' ? payload.email : undefined);
-      if (!emailResult.ok) {
-        return {
-          ok: false,
-          code: 'INVALID',
-          message: emailResult.error,
-          fields: { email: emailResult.error }
-        };
+      var data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+      var lookupByName = Object.prototype.hasOwnProperty.call(data, 'name');
+      var lookupName = '';
+      var lookupEmail = '';
+      if (lookupByName) {
+        var nameResult = validateName(data.name);
+        if (!nameResult.ok) {
+          return {
+            ok: false,
+            code: 'INVALID',
+            message: nameResult.error,
+            fields: { name: nameResult.error }
+          };
+        }
+        lookupName = nameResult.value;
+      } else {
+        var emailResult = validateEmail(data.email);
+        if (!emailResult.ok) {
+          return {
+            ok: false,
+            code: 'INVALID',
+            message: emailResult.error,
+            fields: { email: emailResult.error }
+          };
+        }
+        lookupEmail = emailResult.value;
       }
-      var email = emailResult.value;
 
       return locked(function () {
         ensureSetupInSpreadsheet_(ss, false);
@@ -196,12 +214,27 @@ function createSheetApi_(ss, lockService) {
 
         var sheet = ss.getSheetByName(PARTICIPANTS_SHEET_);
         var rows = sheet.getDataRange().getValues();
-        var rowIndex = findRowByEmail_(rows, email);
+        var rowIndex;
+        if (lookupByName) {
+          var matches = findRowIndexesByName_(rows, lookupName);
+          if (matches.length > 1) {
+            return {
+              ok: false,
+              code: 'INVALID',
+              message: 'More than one player has that name. Ask the organiser to check the list.'
+            };
+          }
+          rowIndex = matches.length ? matches[0] : -1;
+        } else {
+          rowIndex = findRowByEmail_(rows, lookupEmail);
+        }
         if (rowIndex === -1) {
           return {
             ok: false,
             code: 'NOT_FOUND',
-            message: "We couldn't find that email. Use the email you signed up with."
+            message: lookupByName
+              ? "We couldn't find that name. Use the name you signed up with."
+              : "We couldn't find that email. Use the email you signed up with."
           };
         }
 
@@ -215,10 +248,23 @@ function createSheetApi_(ss, lockService) {
           };
         }
 
+        var assignedEmail = cleanCell_(row[5]);
+        var recipientRow = null;
+        if (assignedEmail) {
+          var recipientIndex = findRowByEmail_(rows, assignedEmail);
+          if (recipientIndex !== -1) recipientRow = rows[recipientIndex];
+        }
+        if (!recipientRow) {
+          var recipientMatches = findRowIndexesByName_(rows, recipientName);
+          if (recipientMatches.length) recipientRow = rows[recipientMatches[0]];
+        }
+        var recipientInterests = recipientRow ? cleanCell_(recipientRow[3]) : '';
+
         sheet.getRange(rowIndex + 1, 8).setValue(new Date());
         return {
           ok: true,
           recipientName: recipientName,
+          recipientInterests: recipientInterests,
           revealLabel: info.config.revealLabel,
           instructions: info.config.instructions.slice()
         };
@@ -270,6 +316,7 @@ function ensureSetupInSpreadsheet_(ss, forceFormat) {
     configNew = true;
   }
   ensureConfigDefaults_(config);
+  migrateLegacyConfig_(config);
   if (configNew || forceFormat) {
     formatConfig_(config);
   }
@@ -361,6 +408,17 @@ function formatConfig_(sheet) {
   }
 }
 
+function migrateLegacyConfig_(sheet) {
+  if (!sheet) return;
+  var values = sheet.getDataRange().getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (cleanCell_(values[i][0]).toUpperCase() !== 'REVEAL_LABEL') continue;
+    if (cleanCell_(values[i][1]) === LEGACY_REVEAL_LABEL_) {
+      sheet.getRange(i + 1, 2).setValue(CONFIG_DEFAULTS_.REVEAL_LABEL);
+    }
+  }
+}
+
 function readConfig_(ss) {
   var sheet = ss.getSheetByName(CONFIG_SHEET_);
   return parseConfig_(sheet ? sheet.getDataRange().getValues() : []);
@@ -415,10 +473,15 @@ function parseConfig_(rows) {
     instructions.push(values[instructionKey] || CONFIG_DEFAULTS_[instructionKey]);
   }
 
+  var revealLabel = values.REVEAL_LABEL;
+  if (!revealLabel || revealLabel === LEGACY_REVEAL_LABEL_) {
+    revealLabel = CONFIG_DEFAULTS_.REVEAL_LABEL;
+  }
+
   return {
     phase: normalizePhase_(values.PHASE),
     config: {
-      revealLabel: values.REVEAL_LABEL || CONFIG_DEFAULTS_.REVEAL_LABEL,
+      revealLabel: revealLabel,
       instructions: instructions,
       waitingCopy: values.WAITING_COPY || CONFIG_DEFAULTS_.WAITING_COPY,
       closedCopy: values.CLOSED_COPY || CONFIG_DEFAULTS_.CLOSED_COPY
@@ -432,6 +495,13 @@ function validateEmail(value) {
   if (email.length > 120) return { ok: false, error: 'That email is a little too long.' };
   if (!EMAIL_RE_.test(email)) return { ok: false, error: 'Enter an email like name@example.com.' };
   return { ok: true, value: email };
+}
+
+function validateName(value) {
+  var name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  if (!name) return { ok: false, error: 'Please enter your name.' };
+  if (name.length > 60) return { ok: false, error: 'Please keep your name under 60 characters.' };
+  return { ok: true, value: name };
 }
 
 /**
@@ -512,6 +582,26 @@ function findRowByEmail_(rows, email) {
     if (candidate && candidate === target) return i;
   }
   return -1;
+}
+
+function normalizeName_(value) {
+  return cleanCell_(value).replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Returns every 0-based values-array index whose Name cell matches
+ * (trimmed, whitespace-collapsed, case-insensitive). Row 0 is the header.
+ */
+function findRowIndexesByName_(rows, name) {
+  var target = normalizeName_(name);
+  var matches = [];
+  if (!Array.isArray(rows) || !target) return matches;
+  for (var i = 1; i < rows.length; i++) {
+    var row = rows[i];
+    if (!row) continue;
+    if (normalizeName_(row[1]) === target) matches.push(i);
+  }
+  return matches;
 }
 
 // ---------------------------------------------------------------------------
@@ -690,9 +780,11 @@ if (typeof module !== "undefined" && module.exports) {
     makeDerangement: makeDerangement,
     validateRegistration: validateRegistration,
     validateEmail: validateEmail,
+    validateName: validateName,
     parseConfig: parseConfig_,
     firstNameOf: firstNameOf_,
     findRowByEmail: findRowByEmail_,
+    findRowIndexesByName: findRowIndexesByName_,
     routeRequest: routeRequest_,
     createSheetApi: createSheetApi_,
     performDraw: performDraw_,

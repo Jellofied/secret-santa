@@ -1,7 +1,7 @@
 /* ==========================================================================
    Secret Santa — Reveal phase
-   window.SantaReveal.render(root, ctx) mounts the email gate, an automatic
-   lookup for a saved email, and the postbox match reveal. Every piece of copy
+   window.SantaReveal.render(root, ctx) mounts the name gate, an automatic
+   lookup for a saved name, and the postbox match reveal. Every piece of copy
    on the revealed match lives on the sliding paper sheet.
    ========================================================================== */
 (function () {
@@ -13,15 +13,15 @@
   var T_FONT_WAIT = 420;   // wait at most this long for display fonts before sliding
 
   var COPY = {
-    label: "You're buying for",
+    label: "You are buying for",
     instructions: ["₹500 max — don't go over", "Keep your Santa secret", "Wrap it for exchange day"],
-    notFound: "We couldn't find that email. Use the email you signed up with.",
+    interestsLabel: "Their interests",
+    notFound: "We couldn't find that name. Use the name you signed up with.",
     pending: "Your match is almost ready — check back in a moment.",
     network: "We couldn't reach Santa's list. Please try again.",
-    empty: "Enter the email you signed up with.",
-    invalid: "That doesn't look like an email address. Check for typos and try again."
+    empty: "Enter the name you signed up with.",
+    invalid: "Please keep your name under 60 characters."
   };
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var STAR_PATH = "M8 0c.5 4.7 3.3 7.5 8 8-4.7.5-7.5 3.3-8 8-.5-4.7-3.3-7.5-8-8 4.7-.5 7.5-3.3 8-8Z";
 
   // Resolve image URLs from this script's own location so the view works
@@ -68,7 +68,7 @@
     var el = document.createElement("div");
     el.className = "rv-root";
     el.innerHTML = [
-      /* ---- Automatic lookup for a saved email: calm paper + star ---- */
+      /* ---- Automatic lookup for a saved name: calm paper + star ---- */
       '<section class="rv-view rv-loading" aria-label="Finding your match" hidden>',
         '<img class="rv-wall" src="' + wall + '" alt="" width="1170" height="2535" decoding="async" draggable="false">',
         '<div class="rv-wall-shade" aria-hidden="true"></div>',
@@ -80,7 +80,7 @@
         '<div class="rv-grain" aria-hidden="true"></div>',
       '</section>',
 
-      /* ---- Email gate ---- */
+      /* ---- Name gate ---- */
       '<section class="rv-view rv-gate" aria-label="Find your Secret Santa match" hidden>',
         '<img class="rv-wall" src="' + wall + '" alt="" width="1170" height="2535" decoding="async" draggable="false">',
         '<div class="rv-wall-shade" aria-hidden="true"></div>',
@@ -92,7 +92,7 @@
             '<span class="rv-k-line rv-k-line--flip" aria-hidden="true"></span>' +
           "</p>",
           '<h1 class="rv-gate-title">Who\'s playing <em>Secret Santa?</em></h1>',
-          '<p class="rv-gate-sub">Enter the email you signed up with to see who you\'re buying for.</p>',
+          '<p class="rv-gate-sub">Enter your name to see who you are buying for.</p>',
         "</header>",
         '<div class="rv-sheet">',
           '<div class="rv-mini" aria-hidden="true">',
@@ -103,8 +103,8 @@
           '<p class="rv-sheet-kicker">Find your match</p>',
           '<form class="rv-form" id="rv-form" novalidate>',
             '<div class="rv-field" id="rv-field">',
-              '<label for="rv-email">Email</label>',
-              '<input id="rv-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="you@example.com" maxlength="120" required aria-describedby="rv-error">',
+              '<label for="rv-name">Your name</label>',
+              '<input id="rv-name" name="name" type="text" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Your name" maxlength="60" required aria-describedby="rv-error">',
               '<p class="rv-error" id="rv-error" role="alert" hidden></p>',
             "</div>",
             '<button class="rv-btn" id="rv-submit" type="submit">',
@@ -137,6 +137,10 @@
                 '<p class="rv-card-label"></p>',
                 '<div class="rv-card-mid"><p class="rv-card-name"></p></div>',
                 '<div class="rv-card-foot">',
+                  '<div class="rv-card-interests">',
+                    '<p class="rv-card-interests-label">Their interests</p>',
+                    '<p class="rv-card-interests-text"></p>',
+                  "</div>",
                   ornament(),
                   '<div class="rv-card-instructions"></div>',
                 "</div>",
@@ -171,7 +175,7 @@
     var revealEl = q(".rv-reveal");
     var formEl = q(".rv-form");
     var fieldEl = q(".rv-field");
-    var emailInput = q("#rv-email");
+    var nameInput = q("#rv-name");
     var errorEl = q("#rv-error");
     var submitBtn = q("#rv-submit");
     var backBtn = q("#rv-back");
@@ -179,6 +183,9 @@
     var cardLabelEl = q(".rv-card-label");
     var cardNameEl = q(".rv-card-name");
     var cardNameHost = q(".rv-card-mid");
+    var cardInterestsEl = q(".rv-card-interests");
+    var cardInterestsLabelEl = q(".rv-card-interests-label");
+    var cardInterestsTextEl = q(".rv-card-interests-text");
     var cardInstEl = q(".rv-card-instructions");
     var cardInnerEl = q(".rv-card-inner");
     var liveEl = q(".rv-live");
@@ -188,7 +195,7 @@
     var state = "boot";        // "gate" | "pending" | "loading" | "reveal"
     var busy = false;
     var runId = 0;
-    var currentEmail = "";
+    var currentName = "";
 
     // ------------------------------------------------------------------
     // Helpers
@@ -228,9 +235,9 @@
       catch (e) { try { el.focus(); } catch (e2) {} }
     }
 
-    function focusEmail() {
-      if (emailInput.disabled) return;
-      focusControl(emailInput);
+    function focusName() {
+      if (nameInput.disabled) return;
+      focusControl(nameInput);
     }
 
     function fontsReady() {
@@ -257,7 +264,7 @@
       fieldEl.classList.add("has-error");
       errorEl.textContent = message;
       errorEl.hidden = false;
-      emailInput.setAttribute("aria-invalid", "true");
+      nameInput.setAttribute("aria-invalid", "true");
     }
 
     function clearError() {
@@ -265,13 +272,13 @@
       fieldEl.classList.remove("has-error");
       errorEl.textContent = "";
       errorEl.hidden = true;
-      emailInput.removeAttribute("aria-invalid");
+      nameInput.removeAttribute("aria-invalid");
     }
 
     function setPending(on) {
       busy = !!on;
       submitBtn.disabled = !!on;
-      emailInput.disabled = !!on;
+      nameInput.disabled = !!on;
       submitBtn.classList.toggle("is-loading", !!on);
       if (on) submitBtn.setAttribute("aria-busy", "true");
       else submitBtn.removeAttribute("aria-busy");
@@ -280,7 +287,7 @@
     // ------------------------------------------------------------------
     // Views
     // ------------------------------------------------------------------
-    function showGate(prefillEmail) {
+    function showGate(prefillName) {
       clearTimers();
       runId++;
       state = "gate";
@@ -290,9 +297,9 @@
       replayBtn.disabled = true;
       loadingEl.hidden = true;
       gateEl.hidden = false;
-      if (typeof prefillEmail === "string") {
-        emailInput.value = prefillEmail;
-        if (prefillEmail) currentEmail = prefillEmail;
+      if (typeof prefillName === "string") {
+        nameInput.value = prefillName;
+        if (prefillName) currentName = prefillName;
       }
       clearError();
       setLive("");
@@ -302,19 +309,19 @@
       gateEl.classList.add("is-shown");
     }
 
-    function gateFail(email, message) {
+    function gateFail(enteredName, message) {
       setPending(false);
       if (gateEl.hidden) {
-        showGate(typeof email === "string" ? email : "");
+        showGate(typeof enteredName === "string" ? enteredName : "");
       } else {
         state = "gate";
-        if (typeof email === "string" && emailInput.value !== email) {
-          emailInput.value = email;
-          currentEmail = email;
+        if (typeof enteredName === "string" && nameInput.value !== enteredName) {
+          nameInput.value = enteredName;
+          currentName = enteredName;
         }
       }
       showError(message);
-      focusEmail();
+      focusName();
     }
 
     // ------------------------------------------------------------------
@@ -325,6 +332,16 @@
       cardLabelEl.textContent = label;
 
       cardNameEl.textContent = cleanLine(result.recipientName) || "—";
+
+      var interests = cleanLine(result.recipientInterests);
+      if (cardInterestsLabelEl) cardInterestsLabelEl.textContent = COPY.interestsLabel;
+      if (interests) {
+        cardInterestsTextEl.textContent = interests;
+        cardInterestsEl.hidden = false;
+      } else {
+        cardInterestsTextEl.textContent = "";
+        cardInterestsEl.hidden = true;
+      }
 
       var lines = textList(result.instructions);
       if (!lines.length) lines = textList(cfg.instructions);
@@ -340,6 +357,8 @@
 
     function announceReveal() {
       var lines = [];
+      var interests = !cardInterestsEl.hidden ? cleanLine(cardInterestsTextEl.textContent) : "";
+      if (interests) lines.push(COPY.interestsLabel + ": " + interests + ".");
       for (var i = 0; i < cardInstEl.children.length; i++) {
         lines.push(cardInstEl.children[i].textContent);
       }
@@ -390,20 +409,34 @@
       }
     }
 
-    function fitInstructions() {
+    function footerFits() {
+      return cardInnerEl.scrollHeight <= cardInnerEl.clientHeight + 0.5;
+    }
+
+    function setInterestsSize(size) {
+      if (cardInterestsLabelEl) cardInterestsLabelEl.style.fontSize = Math.max(5.4, size - 0.8).toFixed(2) + "px";
+      cardInterestsTextEl.style.fontSize = size.toFixed(2) + "px";
+    }
+
+    function fitFooter() {
       if (revealEl.hidden) return;
       cardInstEl.style.fontSize = "";
-      if (cardInnerEl.scrollHeight <= cardInnerEl.clientHeight + 0.5) return;
-      for (var size = 7.3; size >= 6; size -= 0.2) {
+      setInterestsSize(6.8);
+      if (footerFits()) return;
+      for (var size = 7.3; size >= 5.8; size -= 0.2) {
         cardInstEl.style.fontSize = size.toFixed(2) + "px";
-        if (cardInnerEl.scrollHeight <= cardInnerEl.clientHeight + 0.5) break;
+        if (footerFits()) return;
+      }
+      for (var interestsSize = 6.6; interestsSize >= 5.2; interestsSize -= 0.2) {
+        setInterestsSize(interestsSize);
+        if (footerFits()) return;
       }
     }
 
     function fitCard() {
       if (revealEl.hidden) return;
+      fitFooter();
       fitName();
-      fitInstructions();
     }
 
     // ------------------------------------------------------------------
@@ -498,7 +531,7 @@
     // ------------------------------------------------------------------
     // Lookup + api result handling
     // ------------------------------------------------------------------
-    function lookup(email, fromGate) {
+    function lookup(enteredName, fromGate) {
       var id = ++runId;
       if (fromGate) {
         state = "pending";
@@ -510,45 +543,45 @@
 
       var request;
       try {
-        request = typeof api.reveal === "function" ? api.reveal(email) : Promise.reject(new Error("No reveal API"));
+        request = typeof api.reveal === "function" ? api.reveal(enteredName) : Promise.reject(new Error("No reveal API"));
       } catch (err) {
         request = Promise.reject(err);
       }
 
       Promise.resolve(request).then(function (res) {
         if (id !== runId || !mounted()) return;
-        handleResult(res, email, fromGate, id);
+        handleResult(res, enteredName, fromGate, id);
       }, function () {
         if (id !== runId || !mounted()) return;
-        failLookup(email, COPY.network);
+        failLookup(enteredName, COPY.network);
       });
     }
 
-    function failLookup(email, message) {
+    function failLookup(enteredName, message) {
       if (state === "loading") {
-        showGate(email);
+        showGate(enteredName);
         showError(message);
-        focusEmail();
+        focusName();
       } else {
-        gateFail(email, message);
+        gateFail(enteredName, message);
       }
     }
 
-    function handleResult(res, email, fromGate, id) {
+    function handleResult(res, enteredName, fromGate, id) {
       var obj = res && typeof res === "object" ? res : {};
       var code = typeof obj.code === "string" ? obj.code : "";
 
       if (obj.ok === true) {
-        var name = cleanLine(obj.recipientName);
-        if (name) {
+        var recipientName = cleanLine(obj.recipientName);
+        if (recipientName) {
           if (fromGate) {
             try {
               if (typeof ctx.rememberProfile === "function") {
-                ctx.rememberProfile(Object.assign({}, ctx.profile || {}, { email: email }));
+                ctx.rememberProfile(Object.assign({}, ctx.profile || {}, { name: enteredName }));
               }
             } catch (e) {}
           }
-          currentEmail = email;
+          currentName = enteredName;
           showReveal(obj);
           return;
         }
@@ -557,23 +590,23 @@
       // Status moved on: hand back to the shell and let it re-route the phase.
       var phaseChanged = typeof obj.phase === "string" && obj.phase && obj.phase !== "reveal";
       if (code === "NOT_REVEALED" || phaseChanged) {
-        reloadForStatus(email, id);
+        reloadForStatus(enteredName, id);
         return;
       }
 
       if (code === "PENDING") {
-        failLookup(email, COPY.pending);
+        failLookup(enteredName, COPY.pending);
         return;
       }
       if (code === "NOT_FOUND" || code === "INVALID") {
         var apiMessage = cleanLine(obj.message);
-        failLookup(email, apiMessage || COPY.notFound);
+        failLookup(enteredName, apiMessage || COPY.notFound);
         return;
       }
-      failLookup(email, COPY.network);
+      failLookup(enteredName, COPY.network);
     }
 
-    function reloadForStatus(email, id) {
+    function reloadForStatus(enteredName, id) {
       var p;
       try {
         p = typeof ctx.reloadStatus === "function" ? ctx.reloadStatus() : null;
@@ -584,9 +617,9 @@
         if (id !== runId || !mounted()) return;
         if (state !== "pending" && state !== "loading") return;
         // If the shell did not replace this view, land on a calm, retryable gate.
-        showGate(typeof email === "string" ? email : "");
+        showGate(typeof enteredName === "string" ? enteredName : "");
         showError(COPY.pending);
-        focusEmail();
+        focusName();
       });
     }
 
@@ -597,29 +630,29 @@
       event.preventDefault();
       if (state !== "gate" || busy) return;
 
-      var email = emailInput.value.trim();
-      if (!email) {
+      var enteredName = nameInput.value.trim().replace(/\s+/g, " ");
+      if (!enteredName) {
         showError(COPY.empty);
-        focusEmail();
+        focusName();
         return;
       }
-      if (email.length > 120 || !EMAIL_RE.test(email)) {
+      if (enteredName.length > 60) {
         showError(COPY.invalid);
-        focusEmail();
+        focusName();
         return;
       }
-      if (emailInput.value !== email) emailInput.value = email;
-      lookup(email, true);
+      if (nameInput.value !== enteredName) nameInput.value = enteredName;
+      lookup(enteredName, true);
     });
 
-    emailInput.addEventListener("input", function () {
+    nameInput.addEventListener("input", function () {
       if (!busy) clearError();
     });
 
     backBtn.addEventListener("click", function () {
       if (state !== "reveal") return;
-      showGate(currentEmail || emailInput.value || "");
-      focusEmail();
+      showGate(currentName || nameInput.value || "");
+      focusName();
     });
 
     replayBtn.addEventListener("click", replayReveal);
@@ -627,16 +660,16 @@
     // ------------------------------------------------------------------
     // Boot
     // ------------------------------------------------------------------
-    var savedEmail = ctx.profile && typeof ctx.profile.email === "string" ? ctx.profile.email.trim() : "";
-    if (savedEmail) {
+    var savedName = ctx.profile && typeof ctx.profile.name === "string" ? ctx.profile.name.trim() : "";
+    if (savedName) {
       // Auto lookup: show the calm paper/star state from the first frame (no gate flash).
-      currentEmail = savedEmail;
-      emailInput.value = savedEmail;
+      currentName = savedName;
+      nameInput.value = savedName;
       loadingEl.hidden = false;
       gateEl.hidden = true;
       revealEl.hidden = true;
       setLive("Checking Santa's list…");
-      lookup(savedEmail, false);
+      lookup(savedName, false);
     } else {
       showGate("");
     }

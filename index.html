@@ -3,58 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Joel — Tap to reveal</title>
+  <title>Secret Santa</title>
   <meta name="theme-color" content="#120605">
   <meta name="color-scheme" content="dark">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b92412'/%3E%3Crect x='21' y='13' width='22' height='38' rx='2' fill='%23f1e8d4'/%3E%3C/svg%3E">
-
-  <link rel="preload" as="image" href="assets/img/scene-wall.jpg">
-  <link rel="preload" as="image" href="assets/img/postbox.png">
-  <link rel="preload" as="image" href="assets/img/card-paper.jpg">
-  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/playfair-display.woff2" crossorigin>
-  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/montserrat.woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css">
+  <meta http-equiv="refresh" content="0; url=secret-santa.html">
+  <script>
+    (function () {
+      window.location.replace("secret-santa.html" + window.location.search + window.location.hash);
+    })();
+  </script>
 </head>
 <body>
-
-  <div class="ambient" aria-hidden="true"></div>
-
-  <main class="viewport">
-    <div class="device" id="device">
-      <div class="stage" id="stage" data-state="loading">
-
-        <img class="wall" src="assets/img/scene-wall.jpg" alt="" width="1170" height="2535" decoding="async" draggable="false">
-        <div class="wall-glow" aria-hidden="true"></div>
-
-        <div class="scene" aria-hidden="true">
-          <img class="postbox" src="assets/img/postbox.png" alt="" width="1194" height="1548" decoding="async" draggable="false">
-        </div>
-
-        <div class="slot-mouth" aria-hidden="true"></div>
-        <div class="slot" aria-hidden="true">
-          <div class="slot-window">
-            <div class="card" id="card"><span class="card-name">Joel</span></div>
-          </div>
-        </div>
-
-        <button class="stage-action" id="stageAction" type="button" aria-label="Reveal Joel's card"></button>
-
-        <div class="prompt" id="prompt" aria-hidden="true"><span>Tap to reveal</span></div>
-
-        <div class="vignette" aria-hidden="true"></div>
-        <div class="grain" aria-hidden="true"></div>
-
-      </div>
-    </div>
-  </main>
-
-  <noscript>
-    <style>
-      .stage { opacity: 1 !important; }
-      .card { animation: none !important; transform: translate3d(0, 0, 0) !important; }
-    </style>
-  </noscript>
-
-  <script src="js/main.js"></script>
+  <p>Opening <a href="secret-santa.html">Secret Santa</a>…</p>
 </body>
 </html>
