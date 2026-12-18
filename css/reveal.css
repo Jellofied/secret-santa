@@ -871,6 +871,10 @@
   overflow-wrap: break-word;
 }
 .rv-inst-line + .rv-inst-line { margin-top: 2.5px; }
+.rv-inst-strong {
+  font-weight: 900;
+  color: #661510;
+}
 
 /* Tap anywhere on the scene (except Back) to replay; no visible prompt */
 .rv-replay {

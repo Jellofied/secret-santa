@@ -136,6 +136,7 @@
             '<textarea class="sg-textarea" id="sg-hobbies" name="hobbies" rows="3" maxlength="200" placeholder="Coffee, hiking, vinyl, skincare…" required aria-describedby="sg-hobbies-error" enterkeyhint="done"></textarea>' +
             '<p class="sg-field-error" id="sg-hobbies-error" role="alert" hidden></p>' +
           '</div>' +
+          '<p class="sg-event-note"><span class="sg-event-star" aria-hidden="true">✦</span><span>There will be games and activities on the day of the event.</span></p>' +
           '<div class="sg-form-error" data-form-error role="alert" hidden>' +
             '<p class="sg-form-error-text" data-form-error-text></p>' +
             '<button class="sg-retry" type="button" data-retry hidden>Try again</button>' +

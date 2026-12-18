@@ -100,10 +100,10 @@
 .sg-letter {
   position: absolute;
   left: 25px;
-  top: 161px;
+  top: 133px;
   z-index: 5;
   width: 340px;
-  min-height: 520px;
+  min-height: 580px;
   padding: 35px 30px 26px;
   display: flex;
   flex-direction: column;
@@ -510,6 +510,33 @@
   letter-spacing: .035em;
   color: var(--sg-muted);
   flex: none;
+}
+.sg-event-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+  margin: 14px auto 0;
+  padding: 8px 12px;
+  max-width: 280px;
+  border: 1px solid var(--sg-rule);
+  border-radius: 9px;
+  background: var(--sg-focus-wash);
+  font-family: var(--font-ui, "Montserrat", Arial, sans-serif);
+  font-weight: 600;
+  font-size: 10.2px;
+  line-height: 1.45;
+  letter-spacing: .018em;
+  color: var(--sg-label);
+  text-align: left;
+  text-wrap: balance;
+  flex: none;
+}
+.sg-event-star {
+  flex: none;
+  color: var(--sg-gold-ink);
+  font-size: 9px;
+  line-height: 1.65;
 }
 
 /* ---------- Confirmation ---------- */
