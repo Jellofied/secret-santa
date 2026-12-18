@@ -142,7 +142,7 @@
                     '<p class="rv-card-interests-text"></p>',
                   "</div>",
                   ornament(),
-                  '<div class="rv-card-instructions"></div>',
+                  '<ul class="rv-card-instructions"></ul>',
                 "</div>",
               "</div>",
             "</div>",
@@ -327,25 +327,6 @@
     // ------------------------------------------------------------------
     // Card copy + fitting
     // ------------------------------------------------------------------
-    function appendInstructionLine(container, text) {
-      var amountRe = /(₹\s?\d[\d,]*)/g;
-      var last = 0;
-      var match;
-      while ((match = amountRe.exec(text))) {
-        if (match.index > last) {
-          container.appendChild(document.createTextNode(text.slice(last, match.index)));
-        }
-        var strong = document.createElement("strong");
-        strong.className = "rv-inst-strong";
-        strong.textContent = match[1];
-        container.appendChild(strong);
-        last = amountRe.lastIndex;
-      }
-      if (last < text.length) {
-        container.appendChild(document.createTextNode(text.slice(last)));
-      }
-    }
-
     function fillCard(result) {
       var label = cleanLine(result.revealLabel) || cleanLine(cfg.revealLabel) || COPY.label;
       cardLabelEl.textContent = label;
@@ -367,10 +348,10 @@
       if (!lines.length) lines = COPY.instructions;
       cardInstEl.textContent = "";
       for (var i = 0; i < lines.length; i++) {
-        var span = document.createElement("span");
-        span.className = "rv-inst-line";
-        appendInstructionLine(span, lines[i]);
-        cardInstEl.appendChild(span);
+        var item = document.createElement("li");
+        item.className = "rv-inst-line";
+        item.textContent = lines[i];
+        cardInstEl.appendChild(item);
       }
     }
 

@@ -857,24 +857,35 @@
   height: 7px;
 }
 .rv-card-instructions {
+  display: inline-block;
   margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
   font-family: var(--rv-ui);
   font-weight: 600;
   font-size: 7.3px;
   line-height: 1.55;
   letter-spacing: .018em;
   color: rgba(85, 26, 20, .84);
-  text-wrap: balance;
 }
 .rv-inst-line {
+  position: relative;
   display: block;
+  padding-left: 9px;
   overflow-wrap: break-word;
 }
-.rv-inst-line + .rv-inst-line { margin-top: 2.5px; }
-.rv-inst-strong {
-  font-weight: 900;
-  color: #661510;
+.rv-inst-line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .64em;
+  width: .43em;
+  height: .43em;
+  border-radius: 50%;
+  background: #8c2922;
 }
+.rv-inst-line + .rv-inst-line { margin-top: 2.5px; }
 
 /* Tap anywhere on the scene (except Back) to replay; no visible prompt */
 .rv-replay {
